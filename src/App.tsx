@@ -123,7 +123,7 @@ export default function App() {
                 onClick={() => navigate("importar")}
                 className="font-medium text-primary underline"
               >
-                Importar ahora →
+                Cargar mis datos →
               </button>
             </div>
           )}

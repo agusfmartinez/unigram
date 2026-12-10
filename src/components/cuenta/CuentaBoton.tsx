@@ -1,19 +1,9 @@
-import { useState } from "react";
-import { AlertCircle, Check, CloudOff, Loader2, LogOut } from "lucide-react";
+import { AlertCircle, Check, CloudOff, Loader2, LogOut, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { GoogleIcon } from "@/components/GoogleIcon";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useAppStore } from "@/store/useAppStore";
-import { entrar, hayFirebase, salir, useCuenta, type EstadoSync } from "@/store/useCuenta";
+import { hayFirebase, salir, useCuenta, type EstadoSync } from "@/store/useCuenta";
 
-const ESTADO_LABEL: Record<EstadoSync, string> = {
+export const ESTADO_LABEL: Record<EstadoSync, string> = {
   desconectado: "Sin sesión",
   cargando: "Conectando…",
   conflicto: "Elegí qué datos conservar",
@@ -31,98 +21,84 @@ export function EstadoIcono({ estado, className }: { estado: EstadoSync; classNa
   return <CloudOff className={cn("text-muted-foreground", className)} />;
 }
 
-/** Botón de cuenta para el pie del sidebar: login con Google o menú de sesión. */
-export function CuentaBoton({ collapsed = false }: { collapsed?: boolean }) {
-  const { listo, usuario, estado, error } = useCuenta();
+/**
+ * Botón de perfil del pie del sidebar: lleva a "Mis datos". Muestra la cuenta
+ * de Google (foto, nombre, estado del sync) o, sin sesión, el alumno.
+ */
+export function PerfilBoton({
+  collapsed = false,
+  active = false,
+  onClick,
+}: {
+  collapsed?: boolean;
+  active?: boolean;
+  onClick: () => void;
+}) {
+  const { usuario, estado } = useCuenta();
   const alumno = useAppStore((s) => s.alumno);
-  const [entrando, setEntrando] = useState(false);
 
-  if (!hayFirebase) return null;
-
-  if (!usuario) {
-    return (
-      <div className="space-y-1">
-        <button
-          onClick={async () => {
-            setEntrando(true);
-            try {
-              await entrar();
-            } finally {
-              setEntrando(false);
-            }
-          }}
-          disabled={!listo || entrando}
-          title={collapsed ? "Iniciar sesión para sincronizar" : undefined}
-          className={cn(
-            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground disabled:opacity-60",
-            collapsed && "justify-center",
-          )}
-        >
-          {entrando || !listo ? (
-            <Loader2 className="size-4 shrink-0 animate-spin" />
-          ) : (
-            <GoogleIcon className="size-4 shrink-0" />
-          )}
-          {!collapsed && <span className="truncate">Iniciar sesión</span>}
-        </button>
-        {error && !collapsed && <p className="px-2.5 text-xs text-destructive">{error}</p>}
-      </div>
-    );
-  }
+  const nombre = usuario?.nombre ?? alumno?.nombre ?? "Mis datos";
+  const sub = usuario
+    ? ESTADO_LABEL[estado]
+    : hayFirebase
+      ? "Iniciá sesión para sincronizar"
+      : "Perfil y archivos";
+  const inicial = (usuario?.nombre ?? alumno?.nombre ?? "").trim().charAt(0).toUpperCase();
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          className={cn(
-            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-sidebar-accent",
-            collapsed && "justify-center",
-          )}
-          title={collapsed ? `${usuario.nombre} · ${ESTADO_LABEL[estado]}` : undefined}
-        >
-          <span className="relative shrink-0">
-            {usuario.foto ? (
-              <img
-                src={usuario.foto}
-                alt=""
-                referrerPolicy="no-referrer"
-                className="size-6 rounded-full"
-              />
-            ) : (
-              <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
-                {usuario.nombre.charAt(0).toUpperCase()}
-              </span>
-            )}
-            <span className="absolute -right-1 -bottom-1 rounded-full bg-sidebar p-px">
-              <EstadoIcono estado={estado} className="size-3" />
-            </span>
+    <button
+      type="button"
+      onClick={onClick}
+      title={collapsed ? `${nombre} · ${sub}` : undefined}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors",
+        collapsed && "justify-center",
+        active ? "bg-primary/12" : "hover:bg-sidebar-accent",
+      )}
+    >
+      <span className="relative shrink-0">
+        {usuario?.foto ? (
+          <img src={usuario.foto} alt="" referrerPolicy="no-referrer" className="size-7 rounded-full" />
+        ) : (
+          <span className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+            {inicial || <UserRound className="size-4" />}
           </span>
-          {!collapsed && (
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium leading-tight">{usuario.nombre}</span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {ESTADO_LABEL[estado]}
-              </span>
-            </span>
-          )}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-60">
-        <DropdownMenuLabel className="font-normal">
-          <div className="truncate text-sm font-medium">{usuario.nombre}</div>
-          <div className="truncate text-xs text-muted-foreground">{usuario.email}</div>
-          {alumno?.legajo && (
-            <div className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-              Legajo {alumno.legajo}
-            </div>
-          )}
-        </DropdownMenuLabel>
-        {error && <p className="px-2 pb-1.5 text-xs text-destructive">{error}</p>}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => salir()}>
-          <LogOut className="size-4" /> Cerrar sesión
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        )}
+        {usuario && (
+          <span className="absolute -right-1 -bottom-1 rounded-full bg-sidebar p-px">
+            <EstadoIcono estado={estado} className="size-3" />
+          </span>
+        )}
+      </span>
+      {!collapsed && (
+        <span className="min-w-0 flex-1">
+          <span className={cn("block truncate font-medium leading-tight", active && "text-primary")}>
+            {nombre}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Botón "Cerrar sesión" del pie del sidebar (solo con sesión abierta). */
+export function SalirBoton({ collapsed = false }: { collapsed?: boolean }) {
+  const usuario = useCuenta((s) => s.usuario);
+  if (!usuario) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => salir()}
+      title={collapsed ? "Cerrar sesión" : undefined}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
+        collapsed && "justify-center",
+      )}
+    >
+      <LogOut className="size-4 shrink-0" />
+      {!collapsed && <span>Cerrar sesión</span>}
+    </button>
   );
 }

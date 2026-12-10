@@ -92,7 +92,7 @@ export function ConflictoSync() {
           <DialogTitle>¿Qué datos conservás?</DialogTitle>
           <DialogDescription>
             Este dispositivo y tu cuenta tienen datos distintos. Elegí cuáles quedan: los otros se
-            reemplazan. Si no estás seguro, exportá un backup antes desde Importar.
+            reemplazan. Si no estás seguro, exportá un backup antes desde Mis datos.
           </DialogDescription>
         </DialogHeader>
         {conflicto && (

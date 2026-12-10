@@ -2,8 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV, type PageId } from "./nav";
 import { CarreraSelector } from "./CarreraSelector";
-import { hayFirebase } from "@/store/useCuenta";
-import { CuentaBoton } from "@/components/cuenta/CuentaBoton";
+import { PerfilBoton, SalirBoton } from "@/components/cuenta/CuentaBoton";
 
 interface SidebarProps {
   page: PageId;
@@ -22,13 +21,31 @@ export function Sidebar({ page, onNavigate, collapsed = false, onToggleCollapse 
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      {/* Logo */}
-      <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-4">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-          Uni
-        </div>
+      {/* Logo + colapsar (el chevron solo existe en desktop) */}
+      <div
+        className={cn(
+          "flex h-16 items-center gap-2.5 border-b border-sidebar-border",
+          collapsed ? "justify-center px-2" : "px-4",
+        )}
+      >
         {!collapsed && (
-          <div className="truncate text-base font-bold tracking-tight">Unigram</div>
+          <>
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
+              Uni
+            </div>
+            <div className="flex-1 truncate text-base font-bold tracking-tight">Unigram</div>
+          </>
+        )}
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            title={collapsed ? "Expandir menú" : "Colapsar menú"}
+            aria-label={collapsed ? "Expandir menú" : "Colapsar menú"}
+            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+          >
+            {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
+          </button>
         )}
       </div>
 
@@ -73,31 +90,15 @@ export function Sidebar({ page, onNavigate, collapsed = false, onToggleCollapse 
         ))}
       </nav>
 
-      {/* Cuenta / sincronización */}
-      {hayFirebase && (
-        <div className="border-t border-sidebar-border p-2">
-          <CuentaBoton collapsed={collapsed} />
-        </div>
-      )}
-
-      {/* Footer collapse (desktop only) */}
-      {onToggleCollapse && (
-        <div className="border-t border-sidebar-border p-2">
-          <button
-            onClick={onToggleCollapse}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
-          >
-            {collapsed ? (
-              <ChevronRight className="size-4" />
-            ) : (
-              <>
-                <ChevronLeft className="size-4" />
-                <span>Colapsar</span>
-              </>
-            )}
-          </button>
-        </div>
-      )}
+      {/* Perfil (lleva a "Mis datos") + cerrar sesión */}
+      <div className="space-y-0.5 border-t border-sidebar-border p-2">
+        <PerfilBoton
+          collapsed={collapsed}
+          active={page === "importar"}
+          onClick={() => onNavigate("importar")}
+        />
+        <SalirBoton collapsed={collapsed} />
+      </div>
     </div>
   );
 }

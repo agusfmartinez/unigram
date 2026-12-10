@@ -5,7 +5,6 @@ import {
   Network,
   CalendarDays,
   CalendarRange,
-  Upload,
   Award,
   type LucideIcon,
 } from "lucide-react";
@@ -38,7 +37,6 @@ export const NAV: NavItem[] = [
   ...(import.meta.env.DEV
     ? [{ id: "oferta", label: "Oferta de Materias", icon: CalendarDays, section: "herramientas" } as NavItem]
     : []),
-  { id: "importar", label: "Importar datos", icon: Upload, section: "herramientas" },
 ];
 
 export const PAGE_META: Record<PageId, { title: string; sub: string }> = {
@@ -49,5 +47,5 @@ export const PAGE_META: Record<PageId, { title: string; sub: string }> = {
   correlatividades: { title: "Correlatividades", sub: "Mapa de dependencias entre materias" },
   calendario: { title: "Calendario", sub: "Exámenes y días de cursada" },
   oferta: { title: "Oferta de Materias", sub: "Materias disponibles este cuatrimestre" },
-  importar: { title: "Importar Datos", sub: "Cargá tus archivos del SIU Guaraní" },
+  importar: { title: "Mis datos", sub: "Tu perfil, cuenta y archivos del SIU Guaraní" },
 };

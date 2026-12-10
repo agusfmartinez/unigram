@@ -215,6 +215,8 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
 
   return (
     <div className="space-y-6">
+      {/* Perfil: datos del alumno + cuenta */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       {/* 1) Datos del alumno (el XLS de historia no los trae) */}
       <Card>
         <CardContent className="space-y-3">
@@ -236,6 +238,49 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           </div>
         </CardContent>
       </Card>
+      {/* 5) Cuenta y sincronización */}
+      {hayFirebase && (
+        <Card>
+          <CardContent className="space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Cloud className="size-4" /> Cuenta y sincronización
+            </div>
+            {usuario ? (
+              <>
+                <div className="flex items-center gap-2 text-sm">
+                  <EstadoIcono estado={estadoSync} className="size-4" />
+                  <span>
+                    Sincronizando con <strong>{usuario.email || usuario.nombre}</strong>
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Tus cambios se guardan solos en la nube y aparecen en todos tus dispositivos.
+                </p>
+                <Button variant="outline" onClick={() => salir()}>
+                  Cerrar sesión
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  Iniciá sesión con Google para guardar tus datos en la nube y usarlos en cualquier
+                  dispositivo. Sin sesión, todo queda solo en este navegador.
+                </p>
+                <Button onClick={iniciarSesion} disabled={!cuentaLista || entrando}>
+                  {entrando ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <GoogleIcon className="size-4" />
+                  )}
+                  Iniciar sesión con Google
+                </Button>
+              </>
+            )}
+            {errorCuenta && <p className="text-xs text-destructive">{errorCuenta}</p>}
+          </CardContent>
+        </Card>
+      )}
+      </div>
 
       {/* 2) Carrera en curso */}
       <Card>
@@ -304,6 +349,12 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         </CardContent>
       </Card>
 
+      {/* Importar desde el SIU */}
+      <section className="space-y-4 pt-2">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">Importar datos</h2>
+          <p className="text-sm text-muted-foreground">Cargá los XLS exportados del SIU Guaraní. Volvé a importar la historia cuando tengas notas nuevas: el plan no se toca.</p>
+        </div>
       {/* 3) Importadores */}
       <div className="grid gap-4 md:grid-cols-2">
         {showPlanImport && <div className="pt-1">{planImportDropzone}</div>}
@@ -328,7 +379,6 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           />
         )}
       </div>
-
       {/* 4) Cómo exportar del SIU */}
       <div className="rounded-xl bg-card px-4 py-3 text-sm ring-1 ring-border">
         <strong className="font-semibold">¿Cómo exportar desde SIU Guaraní?</strong>
@@ -339,50 +389,14 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           <li>(Opcional) Pedí a tu facultad el XLS de oferta del cuatrimestre</li>
         </ol>
       </div>
+      </section>
 
-      {/* 5) Cuenta y sincronización */}
-      {hayFirebase && (
-        <Card>
-          <CardContent className="space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <Cloud className="size-4" /> Cuenta y sincronización
-            </div>
-            {usuario ? (
-              <>
-                <div className="flex items-center gap-2 text-sm">
-                  <EstadoIcono estado={estadoSync} className="size-4" />
-                  <span>
-                    Sincronizando con <strong>{usuario.email || usuario.nombre}</strong>
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Tus cambios se guardan solos en la nube y aparecen en todos tus dispositivos.
-                </p>
-                <Button variant="outline" onClick={() => salir()}>
-                  Cerrar sesión
-                </Button>
-              </>
-            ) : (
-              <>
-                <p className="text-xs text-muted-foreground">
-                  Iniciá sesión con Google para guardar tus datos en la nube y usarlos en cualquier
-                  dispositivo. Sin sesión, todo queda solo en este navegador.
-                </p>
-                <Button onClick={iniciarSesion} disabled={!cuentaLista || entrando}>
-                  {entrando ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <GoogleIcon className="size-4" />
-                  )}
-                  Iniciar sesión con Google
-                </Button>
-              </>
-            )}
-            {errorCuenta && <p className="text-xs text-destructive">{errorCuenta}</p>}
-          </CardContent>
-        </Card>
-      )}
-
+      {/* Respaldo */}
+      <section className="space-y-4 pt-2">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight">Respaldo</h2>
+          <p className="text-sm text-muted-foreground">Descargá o restaurá un archivo con todos tus datos.</p>
+        </div>
       {/* 6) Backup + borrar */}
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" onClick={downloadBackup} disabled={!hasData}>
@@ -407,6 +421,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           </Button>
         )}
       </div>
+      </section>
 
       {/* Diálogo de confirmación */}
       <Dialog open={confirmData != null} onOpenChange={(o) => !o && cerrarConfirm(false)}>
