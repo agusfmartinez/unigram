@@ -14,8 +14,16 @@ export default defineConfig(({ command }) => ({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
+      // El registro se hace a mano en main.tsx (para chequear updates al volver
+      // a la app y cada hora: una PWA instalada casi nunca lo hace sola).
+      injectRegister: false,
       includeAssets: ["favicon.svg"],
       workbox: {
+        // El HTML NO va al precache: si estuviera, el SW lo serviría antes que
+        // la red y la app quedaría pegada a la versión vieja. Lo cubre el
+        // NetworkFirst de abajo (offline usa la última copia).
+        globPatterns: ["**/*.{js,css,svg,png,webp,ico,woff2}"],
+        navigateFallback: null,
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
