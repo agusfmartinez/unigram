@@ -17,24 +17,36 @@ interface BeforeInstallPromptEvent extends Event {
 
 function isStandalone(): boolean {
   return (
-    window.matchMedia?.("(display-mode: standalone)").matches ||
+    ["standalone", "fullscreen", "minimal-ui"].some(
+      (m) => window.matchMedia?.(`(display-mode: ${m})`).matches,
+    ) ||
     // iOS Safari
     (navigator as unknown as { standalone?: boolean }).standalone === true
   );
 }
 
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isIOS = () =>
+  /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  // iPadOS se presenta como Mac: lo delata el touch.
+  (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+/** Navegador de celular/tablet (en desktop no ofrecemos instalar). */
+function isMobile(): boolean {
+  const uaData = (navigator as unknown as { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (uaData?.mobile) return true;
+  return isIOS() || /android|mobile/i.test(navigator.userAgent);
+}
 
 /**
- * Aviso para instalar la PWA. Solo aparece si NO está instalada (navegador
- * mobile/desktop), una vez, y es descartable (se recuerda en localStorage).
+ * Aviso para instalar la PWA. Solo en navegador mobile y si NO está instalada.
  */
 export function InstallPrompt() {
   const [open, setOpen] = useState(false);
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
-    if (isStandalone()) return; // ya instalada: no mostrar
+    // Ya instalada, o desktop: no mostrar.
+    if (isStandalone() || !isMobile()) return;
 
     // Android/Chrome/desktop: capturamos el evento para el botón "Instalar".
     const onBeforeInstall = (e: Event) => {
