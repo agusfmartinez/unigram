@@ -297,15 +297,21 @@ export function PlanEstudios() {
                             {corrs.map((c) => {
                               const mat = materias.find((x) => x.codigo === c);
                               const ok = mat ? estaAprobada(mat.estado) : false;
+                              const cursando = mat?.estado === "en_curso";
+                              const estadoTxt = ok ? "aprobada" : cursando ? "en curso" : "pendiente";
                               return (
                                 <button
                                   key={c}
                                   onClick={() => gotoMateria(c)}
-                                  title={mat ? `Ir a ${mat.nombre}` : c}
-                                  className={
-                                    "rounded px-1.5 py-0.5 font-mono text-[10px] transition-transform hover:scale-110 " +
-                                    (ok ? "bg-aprobado/15 text-aprobado" : "bg-gray-700 text-gray-400")
-                                  }
+                                  title={`${mat ? mat.nombre : c} · correlativa ${estadoTxt}`}
+                                  className={cn(
+                                    "rounded px-1.5 py-0.5 font-mono text-[10px] transition-transform hover:scale-110",
+                                    ok
+                                      ? "bg-aprobado/15 text-aprobado"
+                                      : cursando
+                                        ? "bg-en-curso/15 text-en-curso"
+                                        : "bg-muted text-muted-foreground ring-1 ring-border ring-inset",
+                                  )}
                                 >
                                   {c}
                                 </button>

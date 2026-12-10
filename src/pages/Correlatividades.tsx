@@ -340,6 +340,8 @@ export function Correlatividades() {
             const isDim = highlighted && !highlighted.has(n.codigo);
             const isSel = selectedNode === n.codigo;
             const stateColor = estadoMeta(n.estado).color;
+            // Pendiente queda neutro; el resto se rellena con su color de estado.
+            const relleno = n.estado === "pendiente" ? 0 : 14;
             return (
               <g
                 key={n.id}
@@ -366,14 +368,24 @@ export function Correlatividades() {
                   height={n.height}
                   rx={8}
                   style={{
-                    fill: isSel
-                      ? `color-mix(in srgb, ${stateColor} 20%, transparent)`
-                      : isDim
-                        ? "var(--muted)"
-                        : "var(--card)",
-                    stroke: isDim ? "var(--muted)" : stateColor,
+                    fill: isDim
+                      ? "var(--muted)"
+                      : `color-mix(in srgb, ${stateColor} ${isSel ? relleno + 12 : relleno}%, var(--card))`,
+                    stroke: isDim
+                      ? "var(--muted)"
+                      : n.estado === "pendiente"
+                        ? "var(--border)"
+                        : stateColor,
                   }}
-                  strokeWidth={isSel ? 2 : 1}
+                  strokeWidth={isSel ? 2.5 : 1.5}
+                  opacity={isDim ? 0.35 : 1}
+                />
+                {/* Punto de estado (esquina superior izquierda). */}
+                <circle
+                  cx={n.x - n.width / 2 + 10}
+                  cy={n.y + 10}
+                  r={3.5}
+                  style={{ fill: stateColor }}
                   opacity={isDim ? 0.35 : 1}
                 />
                 {(() => {
@@ -399,7 +411,7 @@ export function Correlatividades() {
                         y={n.y + 16 + lines.length * 12 + 2}
                         textAnchor="middle"
                         fontSize="10"
-                        fontFamily="JetBrains Mono, monospace"
+                        fontFamily="var(--font-mono)"
                         style={{ fill: isDim ? "var(--muted-foreground)" : stateColor }}
                       >
                         ({n.codigo})
