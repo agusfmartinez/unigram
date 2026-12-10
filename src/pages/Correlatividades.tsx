@@ -21,6 +21,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { EmptyState } from "@/components/EmptyState";
+import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import { cn } from "@/lib/utils";
 import { estadoMeta } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
@@ -69,6 +70,7 @@ export function Correlatividades() {
   const carrera = useActiveCarrera();
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<string | null>(null);
+  const [vista, setVista] = useState<Vista>("carrera");
   const pressTimer = useRef<number | null>(null);
   const longFired = useRef(false);
 
@@ -120,12 +122,20 @@ export function Correlatividades() {
     [materias],
   );
 
+  // Materias que se dibujan en el mapa: todas, o solo las del título intermedio.
+  const hayTecnico = principales.some((m) => m.tituloIntermedio);
+  const verTecnico = hayTecnico && vista === "tecnico";
+  const enMapa = useMemo(
+    () => (verTecnico ? principales.filter((m) => m.tituloIntermedio) : principales),
+    [principales, verTecnico],
+  );
+
   const anios = useMemo(
     () =>
-      [...new Set(principales.map((m) => m.anio).filter((a): a is number => a != null))].sort(
+      [...new Set(enMapa.map((m) => m.anio).filter((a): a is number => a != null))].sort(
         (a, b) => a - b,
       ),
-    [principales],
+    [enMapa],
   );
 
   const { nodeList, nodeMap } = useMemo(() => {
@@ -157,7 +167,7 @@ export function Correlatividades() {
     };
 
     anios.forEach((anio, idx) => {
-      const mats = principales.filter((m) => m.anio === anio);
+      const mats = enMapa.filter((m) => m.anio === anio);
       const codigosAnio = new Set(mats.map((m) => m.codigo));
       // Subcolumna: si depende de otra materia del mismo año → derecha (1), sino izq (0).
       const izq = mats.filter(
@@ -171,7 +181,7 @@ export function Correlatividades() {
     });
 
     return { nodeList: list, nodeMap: map };
-  }, [principales, anios, correlatividades]);
+  }, [enMapa, anios, correlatividades]);
 
   const edges = useMemo(() => {
     const result: { from: Node; to: Node; src: string; target: string }[] = [];
@@ -236,6 +246,16 @@ export function Correlatividades() {
         }}
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-3">
+      {hayTecnico && (
+        <VistaToggle
+          value={vista}
+          onChange={(v) => {
+            setVista(v);
+            setSelectedNode(null);
+          }}
+        />
+      )}
       <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         {[
           { color: "var(--aprobado)", label: "Aprobada" },
@@ -248,6 +268,7 @@ export function Correlatividades() {
             {l.label}
           </div>
         ))}
+      </div>
       </div>
 
       <div
