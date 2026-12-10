@@ -16,45 +16,97 @@ import { EmptyState } from "@/components/EmptyState";
 import { StatusBadge, NotaCircle } from "@/components/StatusBadge";
 import { cn } from "@/lib/utils";
 import { estaAprobada } from "@/lib/estado";
+import {
+  categoriaAcaDe,
+  creditosObtenidos,
+  META_LICENCIATURA,
+  META_TECNICATURA,
+  type CreditosObtenidos,
+  type MetaSacau,
+} from "@/lib/creditos";
 import { useActiveCarrera } from "@/store/useAppStore";
 import type { Materia } from "@/types";
 
-function grupoDe(m: Materia): "ACA" | "AU" | "Otros" {
-  if (m.codigo.startsWith("ACA") || m.nombre.startsWith("ACA")) return "ACA";
-  if (m.codigo.startsWith("AU") || m.nombre.startsWith("AU_")) return "AU";
+type Grupo = "UC" | "AU" | "EF" | "Otros";
+
+const rango = (m: Materia) => (estaAprobada(m.estado) ? 0 : m.estado === "en_curso" ? 1 : 2);
+
+function grupoDe(m: Materia): Grupo {
+  if (m.codigo.startsWith("AU_") || m.nombre.startsWith("AU_")) return "AU";
+  const cat = m.categoriaAca ?? categoriaAcaDe(m.codigo);
+  if (cat === "UC") return "UC";
+  if (cat === "EF") return "EF";
   return "Otros";
 }
 
-function CreditoProgreso({ titulo, obtenidos, meta }: { titulo: string; obtenidos: number; meta: number }) {
-  const pct = Math.min(100, Math.round((obtenidos / meta) * 100));
-  const completo = obtenidos >= meta;
+function Barra({ valor, meta, color }: { valor: number; meta: number; color: string }) {
+  const pct = meta > 0 ? Math.min(100, (valor / meta) * 100) : 0;
+  return (
+    <div className="h-2 overflow-hidden rounded-full bg-muted">
+      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
+    </div>
+  );
+}
+
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
+
+/**
+ * Progreso SACAU de un título: total + mínimos de UC y EF. Lo que excede los
+ * mínimos (o no tiene categoría) cuenta como "a elección".
+ */
+function SacauCard({ titulo, obt, meta }: { titulo: string; obt: CreditosObtenidos; meta: MetaSacau }) {
+  const completo = obt.total >= meta.total && obt.uc >= meta.uc && obt.ef >= meta.ef;
+  const libreMeta = meta.total - meta.uc - meta.ef;
+  const libre = Math.max(0, obt.total - Math.min(obt.uc, meta.uc) - Math.min(obt.ef, meta.ef));
+  const filas: { label: string; hint: string; valor: number; meta: number }[] = [
+    { label: "Unidades curriculares", hint: "UC · materias electivas y AU", valor: obt.uc, meta: meta.uc },
+    { label: "Experiencias formativas", hint: "EF · cursos, congresos, extensión…", valor: obt.ef, meta: meta.ef },
+    { label: "A elección", hint: "UC o EF por encima del mínimo", valor: libre, meta: libreMeta },
+  ];
   return (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Créditos · {titulo}
+          Créditos ACA · {titulo}
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="mb-1.5 flex items-end justify-between">
-          <span className="text-2xl font-bold" style={{ color: completo ? "var(--aprobado)" : undefined }}>
-            {obtenidos}
-            <span className="text-sm text-muted-foreground"> / {meta}</span>
-          </span>
-          {completo && (
-            <Badge variant="outline" className="bg-aprobado/15 text-aprobado border-aprobado/20">
-              ✓ Completo
-            </Badge>
-          )}
+      <CardContent className="space-y-4">
+        <div>
+          <div className="mb-1.5 flex items-end justify-between">
+            <span
+              className="text-2xl font-semibold tabular-nums"
+              style={{ color: completo ? "var(--aprobado)" : undefined }}
+            >
+              {fmt(obt.total)}
+              <span className="text-sm font-normal text-muted-foreground"> / {meta.total}</span>
+            </span>
+            {completo && (
+              <Badge variant="outline" className="bg-aprobado/15 text-aprobado border-aprobado/20">
+                ✓ Completo
+              </Badge>
+            )}
+          </div>
+          <Barra valor={obt.total} meta={meta.total} color={completo ? "var(--aprobado)" : "var(--en-curso)"} />
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full transition-all"
-            style={{
-              width: `${pct}%`,
-              background: completo ? "var(--aprobado)" : "linear-gradient(90deg,#a78bfa,#38bdf8)",
-            }}
-          />
+        <div className="space-y-3">
+          {filas.map((f) => {
+            const ok = f.valor >= f.meta;
+            return (
+              <div key={f.label}>
+                <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0">
+                    <span className="font-medium">{f.label}</span>{" "}
+                    <span className="text-xs text-muted-foreground">{f.hint}</span>
+                  </span>
+                  <span className="shrink-0 tabular-nums" style={{ color: ok ? "var(--aprobado)" : undefined }}>
+                    {fmt(Math.min(f.valor, f.meta))}
+                    <span className="text-muted-foreground"> / {f.meta}</span>
+                  </span>
+                </div>
+                <Barra valor={f.valor} meta={f.meta} color={ok ? "var(--aprobado)" : "var(--pendiente)"} />
+              </div>
+            );
+          })}
         </div>
       </CardContent>
     </Card>
@@ -158,19 +210,20 @@ export function Creditos() {
     [carrera],
   );
 
-  const obtenidos = noPrincipales
-    .filter((m) => estaAprobada(m.estado))
-    .reduce((s, m) => s + (m.creditos || 0), 0);
+  const obt = useMemo(() => creditosObtenidos(noPrincipales), [noPrincipales]);
 
-  const { au, aca, otros } = useMemo(() => {
+  const { uc, au, ef, otros } = useMemo(() => {
     const base = noPrincipales.filter((m) => {
       const okAprob = !soloAprobadas || estaAprobada(m.estado);
       const okBusqueda = !busqueda || m.nombre.toLowerCase().includes(busqueda.toLowerCase());
       return okAprob && okBusqueda;
-    });
+    })
+      // Lo cursado primero (aprobadas, después en curso): las listas son largas.
+      .sort((a, b) => rango(a) - rango(b));
     return {
+      uc: base.filter((m) => grupoDe(m) === "UC"),
       au: base.filter((m) => grupoDe(m) === "AU"),
-      aca: base.filter((m) => grupoDe(m) === "ACA"),
+      ef: base.filter((m) => grupoDe(m) === "EF"),
       otros: base.filter((m) => grupoDe(m) === "Otros"),
     };
   }, [noPrincipales, soloAprobadas, busqueda]);
@@ -195,13 +248,13 @@ export function Creditos() {
     );
   }
 
-  const totalFiltrado = au.length + aca.length + otros.length;
+  const totalFiltrado = uc.length + au.length + ef.length + otros.length;
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <CreditoProgreso titulo="Título intermedio" obtenidos={obtenidos} meta={12} />
-        <CreditoProgreso titulo="Título de grado" obtenidos={obtenidos} meta={30} />
+        <SacauCard titulo="Título de grado" obt={obt} meta={META_LICENCIATURA} />
+        <SacauCard titulo="Título intermedio" obt={obt} meta={META_TECNICATURA} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -226,7 +279,7 @@ export function Creditos() {
           variant="outline"
           className="order-3 bg-aprobado/15 text-aprobado border-aprobado/20 sm:order-none"
         >
-          {obtenidos} créditos obtenidos
+          {fmt(obt.total)} créditos obtenidos
         </Badge>
       </div>
 
@@ -236,8 +289,9 @@ export function Creditos() {
         </div>
       ) : (
         <>
-          <GrupoCard titulo="Actividades de crédito (ACA)" items={aca} />
-          <GrupoCard titulo="Electivas UNAHUR (AU)" items={au} defaultOpen={false} />
+          <GrupoCard titulo="Unidades curriculares (UC)" items={uc} />
+          <GrupoCard titulo="Asignaturas UNAHUR (AU · cuentan como UC)" items={au} defaultOpen={false} />
+          <GrupoCard titulo="Experiencias formativas (EF)" items={ef} defaultOpen={false} />
           <GrupoCard titulo="Otras actividades" items={otros} />
         </>
       )}

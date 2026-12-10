@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import { cn } from "@/lib/utils";
 import { notaColorVar, estaAprobada, colorPromedio } from "@/lib/estado";
+import { categoriaAcaDe } from "@/lib/creditos";
 import { useActiveCarrera } from "@/store/useAppStore";
 import type { EstadoMateria, Nota } from "@/types";
 
@@ -17,6 +18,8 @@ interface Logro {
   fecha: string;
   estado: EstadoMateria;
   nota: Nota;
+  /** Si es una actividad ACA: etiqueta ("ACA · UC · 6 cr"). No cuenta en promedio ni conteo. */
+  aca?: string;
 }
 
 const fechaKey = (f: string) => f.split("/").reverse().join("");
@@ -24,7 +27,9 @@ const mesDe = (f: string) => parseInt(f.split("/")[1] ?? "0", 10);
 // 1er cuatrimestre: abril–julio (4-7). 2do: agosto–diciembre (8-12).
 const cuatriDe = (f: string) => (mesDe(f) >= 8 ? "2do cuatrimestre" : "1er cuatrimestre");
 
-function resumen(items: Logro[]) {
+function resumen(todos: Logro[]) {
+  // Las ACA se muestran en el timeline pero no son materias del plan.
+  const items = todos.filter((i) => !i.aca);
   const notas = items.map((i) => i.nota).filter((n): n is number => typeof n === "number");
   const prom = notas.length > 0 ? (notas.reduce((s, n) => s + n, 0) / notas.length).toFixed(2) : "—";
   return { count: items.length, prom };
@@ -62,9 +67,28 @@ export function HistoriaAcademica() {
       .filter((m) => m.esPrincipal && (!verTecnico || m.tituloIntermedio) && estaAprobada(m.estado))
       .map((m) => ({ id: m.id, nombre: m.nombre, fecha: m.fecha ?? "", estado: m.estado, nota: m.nota }));
   }, [carrera, verTecnico]);
+
+  // Actividades ACA aprobadas (créditos SACAU): van al timeline con etiqueta.
+  const acas = useMemo<Logro[]>(() => {
+    return (carrera?.materias ?? [])
+      .filter((m) => !m.esPrincipal && estaAprobada(m.estado))
+      .map((m) => {
+        const cat = m.categoriaAca ?? categoriaAcaDe(m.codigo);
+        const cr = m.creditos ? ` · ${String(m.creditos).replace(".", ",")} cr` : "";
+        return {
+          id: m.id,
+          nombre: m.nombre.replace(/^ACA:?\s*/i, ""),
+          fecha: m.fecha ?? "",
+          estado: m.estado,
+          nota: m.nota,
+          aca: `ACA${cat ? ` · ${cat}` : ""}${cr}`,
+        };
+      });
+  }, [carrera]);
+
   const { porAnio, promedio, pct, calificaciones } = useMemo(() => {
     const map = new Map<string, Logro[]>();
-    for (const l of logros) {
+    for (const l of [...logros, ...acas]) {
       const y = l.fecha?.split("/")[2] || "Sin fecha";
       if (!map.has(y)) map.set(y, []);
       map.get(y)!.push(l);
@@ -87,7 +111,7 @@ export function HistoriaAcademica() {
       notas.length > 0 ? (notas.reduce((s, n) => s + n, 0) / notas.length).toFixed(2) : "—";
     const pct = principalesTotal > 0 ? Math.round((logros.length / principalesTotal) * 100) : 0;
     return { porAnio, promedio, pct, calificaciones: notas.length };
-  }, [logros, principalesTotal]);
+  }, [logros, acas, principalesTotal]);
 
   const toggle = (y: string) =>
     setColapsados((prev) => {
@@ -158,7 +182,7 @@ export function HistoriaAcademica() {
                   <span className="text-sm font-semibold">
                     {year === "Sin fecha" ? "Sin fecha" : `Año ${year}`}
                   </span>
-                  <Badge variant="secondary">{items.length}</Badge>
+                  <Badge variant="secondary">{rAnio.count}</Badge>
                 </div>
                 <button
                   className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -250,7 +274,13 @@ function Timeline({ items }: { items: Logro[] }) {
   return (
     <div className="flex flex-col">
       {items.map((l, i) => {
-        const color = l.estado === "equivalencia" ? "var(--warning)" : notaColorVar(l.nota);
+        // ACA sin nota numérica ("C" = cumplido): check verde en vez de "≈".
+        const acaSinNota = !!l.aca && typeof l.nota !== "number";
+        const color = acaSinNota
+          ? "var(--aprobado)"
+          : l.estado === "equivalencia"
+            ? "var(--warning)"
+            : notaColorVar(l.nota);
         return (
           <div key={`${l.id}-${i}`} className="flex gap-4">
             <div className="flex flex-col items-center">
@@ -263,13 +293,19 @@ function Timeline({ items }: { items: Logro[] }) {
                   className="flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold"
                   style={{ color, background: `color-mix(in srgb, ${color} 15%, transparent)` }}
                 >
-                  {l.nota ?? "≈"}
+                  {acaSinNota ? "✓" : (l.nota ?? "≈")}
                 </span>
                 <div>
                   <div className="text-sm font-semibold">{l.nombre}</div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     {l.fecha || "sin fecha"}
-                    <StatusBadge estado={l.estado} />
+                    {l.aca ? (
+                      <Badge variant="outline" className="bg-muted text-muted-foreground">
+                        {l.aca}
+                      </Badge>
+                    ) : (
+                      <StatusBadge estado={l.estado} />
+                    )}
                   </div>
                 </div>
               </div>

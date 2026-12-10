@@ -1,6 +1,7 @@
 import type { Materia, PlanParseResult } from "@/types";
 import { cell, extraerCodigo, readSheetRows, type Row } from "./xls";
 import { esTituloIntermedio } from "@/lib/tituloIntermedio";
+import { categoriaAcaDe } from "@/lib/creditos";
 
 const ANIO_MAP: Record<string, number> = {
   PRIMER: 1,
@@ -187,6 +188,8 @@ export async function parsePlanEstudios(file: File): Promise<PlanParseResult> {
       modulo: currentModulo,
       esPrincipal,
       tituloIntermedio: esTituloIntermedio(codigo, currentModulo),
+      // Categoría SACAU: la columna Tipo trae ACA_UC / ACA_EF; si no, por código.
+      ...(esCredito ? { categoriaAca: categoriaAcaDe(codigo, tipo) } : {}),
     });
   }
 

@@ -1,4 +1,4 @@
-import type { Carrera, Materia } from "@/types";
+import type { CategoriaAca, Carrera, Materia } from "@/types";
 
 /**
  * Plantilla de la Licenciatura en Informática (UNAHUR) — plan ITI23_25v1.
@@ -61,11 +61,12 @@ function au(codigo: string, nombre: string): Materia {
     modulo: MU,
     esPrincipal: false,
     tituloIntermedio: false,
+    categoriaAca: "UC",
   };
 }
 
-/** actividad ACA — crédito no principal */
-function aca(codigo: string, nombre: string, creditos: number): Materia {
+/** actividad ACA — crédito no principal (UC o EF según SACAU) */
+function aca(codigo: string, nombre: string, creditos: number, categoriaAca: CategoriaAca): Materia {
   return {
     id: codigo,
     codigo,
@@ -80,6 +81,7 @@ function aca(codigo: string, nombre: string, creditos: number): Materia {
     modulo: MACA,
     esPrincipal: false,
     tituloIntermedio: true,
+    categoriaAca,
   };
 }
 
@@ -196,14 +198,91 @@ const materias: Materia[] = [
   mat("782", "Arquitectura de computadoras", 5, 5, M5, false),
   mat("TI_123", "Proyecto final", 5, 7, M5, false, "Tesina de grado"),
 
-  // ── ACA (Actividades Curriculares Acreditables) ──
-  aca("ACA_TI36", "ACA Procesamiento de imágenes y visión por computadora", 5),
-  aca("ACA_TI34a", "ACA: 3 Créditos en Actividades Curriculares Acreditables", 3),
-  aca("ACA_TI34b", "ACA: 4 Créditos en Actividades Curriculares Acreditables", 4),
-  aca("ACA_TI35", "ACA: Sistemas de información geográfica", 4),
-  aca("ACA_TI29", "ACA: Introducción a computación cuántica y tecnologías cuánticas", 5),
-  aca("ACA_TI37", "ACA: Proyecto integrador Programación", 6),
-  aca("EF_TI19b", "ACA: 2 Créditos en Actividades Curriculares Acreditables", 2),
+  // ── ACA (Actividades Curriculares Acreditables) — catálogo SIU, plan ITI23_25v1 ──
+  // UC = unidad curricular (electiva) · EF = experiencia formativa (SACAU).
+  aca("ACA_TI36", "ACA Procesamiento de imágenes y visión por computadora", 5, "UC"),
+  aca("ACA_TI34a", "ACA: 3 Créditos en Actividades Curriculares Acreditables", 3, "UC"),
+  aca("ACA_TI34b", "ACA: 4 Créditos en Actividades Curriculares Acreditables", 4, "UC"),
+  aca("ACA_TI35", "ACA: Sistemas de información geográfica", 4, "UC"),
+  aca("ACA_TI29", "ACA: Introducción a computación cuántica y tecnologías cuánticas", 5, "UC"),
+  aca("ACA_TI37", "ACA: Proyecto integrador Programación", 6, "UC"),
+  aca("UC_019", "ACA: Introducción a la escritura académica en inglés", 4, "UC"),
+  aca("UC_018", "ACA: Lectura de textos académicos en inglés", 4, "UC"),
+  aca("UC_TI50", "ACA: Introduccion a los videojuegos", 7, "UC"),
+  aca("UC_TI51", "ACA: Introducción a los Sistemas de Comunicación y Seguridad", 4, "UC"),
+  aca("UC_TI58", "ACA: Electromovilidad I", 5, "UC"),
+  aca("EF_10a", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_10b", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_10c", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_10d", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_10e", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_10f", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("UC_TI61", "ACA: Redes de datos y comunicaciones", 6, "UC"),
+  aca("ACA_TI27", "ACA: Electromovilidad I", 5, "UC"),
+  aca("UC_TI48", "ACA: Fisica", 6, "UC"),
+  aca("EF_TI05a", "ACA: Actividad académica disciplinar", 1, "EF"),
+  aca("EF_TI05b", "ACA: Actividad académica disciplinar", 1, "EF"),
+  aca("EF_TI05c", "ACA: Actividad académica disciplinar", 1, "EF"),
+  aca("EF_TI06a", "ACA: Actividad Académica Simple - Asistente", 0.5, "EF"),
+  aca("EF_TI06b", "ACA: Actividad Académica Simple - Asistente", 0.5, "EF"),
+  aca("EF_TI06c", "ACA: Actividad Académica Simple - Asistente", 0.5, "EF"),
+  aca("EF_TI06d", "ACA: Actividad Académica Simple - Asistente", 0.5, "EF"),
+  aca("EF_TI07a", "ACA: Actividad Académica Extendida - Asistente", 1, "EF"),
+  aca("EF_TI07b", "ACA: Actividad Académica Extendida - Asistente", 1, "EF"),
+  aca("EF_TI07c", "ACA: Actividad Académica Extendida - Asistente", 1, "EF"),
+  aca("EF_TI07d", "ACA: Actividad Académica Extendida - Asistente", 1, "EF"),
+  aca("EF_TI08a", "ACA: Actividad Académica - Ponente", 2, "EF"),
+  aca("EF_TI08b", "ACA: Actividad Académica - Ponente", 2, "EF"),
+  aca("EF_TI08c", "ACA: Actividad Académica - Ponente", 2, "EF"),
+  aca("EF_TI09a", "ACA: Actividad Académica - Organizador/a", 1, "EF"),
+  aca("EF_TI09b", "ACA: Actividad Académica - Organizador/a", 1, "EF"),
+  aca("EF_TI09c", "ACA: Actividad Académica - Organizador/a", 1, "EF"),
+  aca("EF_TI09d", "ACA: Actividad Académica - Organizador/a", 1, "EF"),
+  aca("EF_TI10a", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_TI10b", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_TI10c", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_TI10d", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_TI10e", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_TI10f", "ACA: Actividades de Capacitación", 1, "EF"),
+  aca("EF_TI11f", "ACA: Actividad laboral formativa (por 2 meses de duración)", 2, "EF"),
+  aca("EF_TI11e", "ACA: Actividad laboral formativa (por 2 meses de duración)", 2, "EF"),
+  aca("EF_TI11d", "ACA: Actividad laboral formativa (por 2 meses de duración)", 2, "EF"),
+  aca("EF_TI11c", "ACA: Actividad laboral formativa (por 2 meses de duración)", 2, "EF"),
+  aca("EF_TI11b", "ACA: Actividad laboral formativa (por 2 meses de duración)", 2, "EF"),
+  aca("EF_TI11a", "ACA: Actividad laboral formativa (por 2 meses de duración)", 2, "EF"),
+  aca("EF_TI18a", "ACA: Actividades en la Escuela Internacional de verano", 3, "EF"),
+  aca("EF_TI18b", "ACA: Actividades en la Escuela Internacional de verano", 3, "EF"),
+  aca("EF_01a", "ACA: Actividad de Investigación de 6 meses", 3, "EF"),
+  aca("EF_01b", "ACA: Actividad de Investigación de 6 meses", 3, "EF"),
+  aca("EF_02b", "ACA: Actividad de Publicación para divulgación", 2, "EF"),
+  aca("EF_02a", "ACA: Actividad de Publicación para divulgación", 2, "EF"),
+  aca("EF_03a", "ACA: Actividad de Publicación con evaluación", 3, "EF"),
+  aca("EF_03b", "ACA: Actividad de Publicación con evaluación", 3, "EF"),
+  aca("ACA_008", "ACA: Actividad Docente: designación como Estudiante Asistente", 4, "EF"),
+  aca("ACA_009", "ACA: Diplomatura \"Formación General para Estudiantes Asistentes de la UNAHUR\"", 2, "EF"),
+  aca("EF_12c", "ACA: Actividad deportiva simple", 1, "EF"),
+  aca("EF_12b", "ACA: Actividad deportiva simple", 1, "EF"),
+  aca("EF_12a", "ACA: Actividad deportiva simple", 1, "EF"),
+  aca("EF_13c", "ACA: Actividad cultural simple", 1, "EF"),
+  aca("EF_13b", "ACA: Actividad cultural simple", 1, "EF"),
+  aca("EF_13a", "ACA: Actividad cultural simple", 1, "EF"),
+  aca("EF_14b", "ACA: Actividad en formación técnico-profesional", 2, "EF"),
+  aca("EF_14a", "ACA: Actividad en formación técnico-profesional", 2, "EF"),
+  aca("EF_15b", "ACA: Actividad de voluntariado y/o extensión", 1, "EF"),
+  aca("EF_15a", "ACA: Actividad de voluntariado y/o extensión", 1, "EF"),
+  aca("EF_16b", "ACA: Actividad de Intercambio internacional - Modalidad Virtual", 1, "EF"),
+  aca("EF_16a", "ACA: Actividad de Intercambio internacional - Modalidad Virtual", 1, "EF"),
+  aca("EF_17a", "ACA: Actividad de Intercambio internacional - Modalidad Presencial", 2, "EF"),
+  aca("UC_021", "ACA: Asignatura de Intercambio internacional", 5, "UC"),
+  aca("UC_020", "ACA: Asignatura de Intercambio internacional", 4, "UC"),
+  aca("ACA_TI34d", "ACA: 8 Créditos en Actividades Curriculares Acreditables", 8, "UC"),
+  aca("EF_TI19a", "ACA: 1 Crédito en Actividades Curriculares Acreditables", 1, "EF"),
+  aca("EF_TI19b", "ACA: 2 Crédito en Actividades Curriculares Acreditables", 2, "EF"),
+  aca("EF_TI19c", "ACA: 3 Crédito en Actividades Curriculares Acreditables", 3, "EF"),
+  aca("EF_TI19d", "ACA: 4 Crédito en Actividades Curriculares Acreditables", 4, "EF"),
+  aca("EF_TI19e", "ACA: 5 Crédito en Actividades Curriculares Acreditables", 5, "EF"),
+  aca("EF_TI19f", "ACA: 6 Crédito en Actividades Curriculares Acreditables", 6, "EF"),
+  aca("EF_TI19g", "ACA: 7 Crédito en Actividades Curriculares Acreditables", 7, "EF"),
 ];
 
 const correlatividades: Record<string, string[]> = {
