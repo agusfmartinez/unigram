@@ -52,7 +52,7 @@ function CreditoProgreso({ titulo, obtenidos, meta }: { titulo: string; obtenido
             className="h-full rounded-full transition-all"
             style={{
               width: `${pct}%`,
-              background: completo ? "var(--aprobado)" : "linear-gradient(90deg,#a78bfa,#38bdf8)",
+              background: completo ? "var(--aprobado)" : "var(--en-curso)",
             }}
           />
         </div>

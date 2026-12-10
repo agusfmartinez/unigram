@@ -221,8 +221,11 @@ export function Correlatividades() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-en-curso/20 bg-en-curso/10 px-4 py-3 text-sm text-en-curso">
-        <span>💡 Hacé click en una materia para resaltar sus correlativas. Mantené presionado para ver más info de la materia.</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground ring-1 ring-border">
+        <span className="max-w-prose text-pretty">
+          Hacé click en una materia para resaltar sus correlativas. Mantené presionado para ver
+          más info de la materia.
+        </span>
         <div className="flex gap-2">
           {selectedNode && (
             <CorrelativasEditor

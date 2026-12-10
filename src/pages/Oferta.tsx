@@ -181,7 +181,7 @@ export function Oferta() {
           </CardHeader>
           <CardContent>
             {selected.size === 0 ? (
-              <div className="rounded-lg border border-en-curso/20 bg-en-curso/10 px-4 py-3 text-sm text-en-curso">
+              <div className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground ring-1 ring-border">
                 Seleccioná materias desde la lista para visualizar el horario semanal.
               </div>
             ) : (
@@ -210,9 +210,8 @@ export function Oferta() {
                               return (
                                 <div
                                   key={i}
-                                  className="mb-0.5 rounded border-l-[3px] px-1.5 py-1 leading-tight"
+                                  className="mb-0.5 rounded-md px-1.5 py-1 leading-tight"
                                   style={{
-                                    borderLeftColor: c,
                                     background: `color-mix(in srgb, ${c} 13%, transparent)`,
                                   }}
                                 >

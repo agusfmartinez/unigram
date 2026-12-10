@@ -330,8 +330,8 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
       </div>
 
       {/* 4) Cómo exportar del SIU */}
-      <div className="rounded-lg border border-en-curso/20 bg-en-curso/10 px-4 py-3 text-sm">
-        <strong className="text-en-curso">¿Cómo exportar desde SIU Guaraní?</strong>
+      <div className="rounded-xl bg-card px-4 py-3 text-sm ring-1 ring-border">
+        <strong className="font-semibold">¿Cómo exportar desde SIU Guaraní?</strong>
         <ol className="mt-1 list-inside list-decimal text-muted-foreground">
           <li>Ingresá a tu SIU Guaraní → Reportes / Mis datos académicos</li>
           <li>Plan de estudios → Exportar a Excel (XLS)</li>

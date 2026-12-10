@@ -29,15 +29,6 @@ import { notaColorVar, estaAprobada, colorPromedio } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { GraduationCap } from "lucide-react";
 
-const GRADS = [
-  "linear-gradient(90deg,#4ade80,#22d3ee)",
-  "linear-gradient(90deg,#38bdf8,#818cf8)",
-  "linear-gradient(90deg,#f59e0b,#f87171)",
-  "linear-gradient(90deg,#a78bfa,#f472b6)",
-  "linear-gradient(90deg,#34d399,#60a5fa)",
-  "linear-gradient(90deg,#fb923c,#facc15)",
-];
-const gradFor = (anio: number) => GRADS[(anio - 1) % GRADS.length];
 
 function StatCard({
   title,
@@ -62,7 +53,7 @@ function StatCard({
       <CardContent>
         {value !== undefined && (
           <div
-            className="text-2xl font-bold leading-none sm:text-3xl"
+            className="text-2xl font-semibold leading-none tracking-tight tabular-nums sm:text-3xl"
             style={color ? { color } : undefined}
           >
             {value}
@@ -85,7 +76,7 @@ function AvanceCard({ titulo, pct, gradient }: { titulo: string; pct: number; gr
       </CardHeader>
       <CardContent>
         <div className="mb-2 flex items-end justify-between">
-          <div className="text-2xl font-bold leading-none sm:text-3xl">
+          <div className="text-2xl font-semibold leading-none tracking-tight tabular-nums sm:text-3xl">
             {pct}%
             <span className="ml-1 text-sm font-normal text-muted-foreground">logrado</span>
           </div>
@@ -216,9 +207,14 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
   return (
     <div className="space-y-6">
       {alumno && (
-        <div className="rounded-lg border border-en-curso/20 bg-en-curso/10 px-4 py-3 text-sm text-en-curso">
-          👤 <strong>{alumno.nombre}</strong>
-          {alumno.legajo && <> — Legajo: {alumno.legajo}</>} — {carrera.nombre}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="font-semibold">{alumno.nombre}</span>
+          {alumno.legajo && (
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              Legajo {alumno.legajo}
+            </span>
+          )}
+          <span className="text-muted-foreground">{carrera.nombre}</span>
         </div>
       )}
 
@@ -285,13 +281,13 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
         <AvanceCard
           titulo={`Avance ${carrera.nombre}`}
           pct={stats.pct}
-          gradient="linear-gradient(90deg,#4ade80,#38bdf8)"
+          gradient="var(--aprobado)"
         />
         {hayTecnico && (
           <AvanceCard
             titulo="Avance título intermedio"
             pct={stats.tecnicoPct}
-            gradient="linear-gradient(90deg,#a78bfa,#f472b6)"
+            gradient="var(--en-curso)"
           />
         )}
       </div>
@@ -317,7 +313,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
                     className="h-full rounded-full transition-all"
                     style={{
                       width: a.total > 0 ? `${(a.aprobadas / a.total) * 100}%` : "0%",
-                      background: gradFor(a.anio),
+                      background: "var(--aprobado)",
                     }}
                   />
                 </div>

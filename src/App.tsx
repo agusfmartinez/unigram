@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Menu } from "lucide-react";
+import { FolderOpen, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -112,8 +112,9 @@ export default function App() {
 
         <main className="flex-1 px-4 py-6 md:px-8">
           {!hasData && page !== "importar" && (
-            <div className="mb-6 rounded-lg border border-en-curso/20 bg-en-curso/10 px-4 py-3 text-sm">
-              📂 Todavía no cargaste datos.{" "}
+            <div className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-card px-4 py-3 text-sm ring-1 ring-border">
+              <FolderOpen className="size-4 text-muted-foreground" />
+              Todavía no cargaste datos.
               <button
                 onClick={() => navigate("importar")}
                 className="font-medium text-primary underline"
