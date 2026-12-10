@@ -203,6 +203,7 @@ const materias: Materia[] = [
   aca("ACA_TI35", "ACA: Sistemas de información geográfica", 4),
   aca("ACA_TI29", "ACA: Introducción a computación cuántica y tecnologías cuánticas", 5),
   aca("ACA_TI37", "ACA: Proyecto integrador Programación", 6),
+  aca("EF_TI19b", "ACA: 2 Créditos en Actividades Curriculares Acreditables", 2),
 ];
 
 const correlatividades: Record<string, string[]> = {

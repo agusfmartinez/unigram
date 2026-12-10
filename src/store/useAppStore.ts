@@ -146,9 +146,23 @@ function aplicarNombresAnteriores(c: Carrera): Carrera {
   return changed ? { ...c, materias } : c;
 }
 
+/**
+ * Agrega a una carrera precargada las materias que la plantilla del catálogo
+ * sumó después (ej. una ACA que faltaba) y les cruza la historia ya importada.
+ * Nunca quita ni modifica materias existentes. Idempotente.
+ */
+function completarDesdePlantilla(c: Carrera, historia: EntradaHistoria[]): Carrera {
+  const plan = SEED_PLANES.find((p) => p.id === c.id);
+  if (!plan) return c;
+  const codigos = new Set(c.materias.map((m) => m.codigo));
+  const faltantes = plan.materias.filter((m) => m.codigo && !codigos.has(m.codigo));
+  if (faltantes.length === 0) return c;
+  return { ...c, materias: [...c.materias, ...mergeEstados(faltantes, historia)] };
+}
+
 /** Migra y completa una carrera venida de afuera (backup o nube). */
-export const normalizarCarrera = (c: Carrera): Carrera =>
-  aplicarNombresAnteriores(migrarCarrera(c));
+export const normalizarCarrera = (c: Carrera, historia: EntradaHistoria[] = []): Carrera =>
+  completarDesdePlantilla(aplicarNombresAnteriores(migrarCarrera(c)), historia);
 
 /** Qué cambió al importar la historia (por código, sin repetir entre carreras). */
 export interface ResumenImportHistoria {
@@ -417,7 +431,9 @@ export const useAppStore = create<AppState>()(
           const data = JSON.parse(json);
           if (!Array.isArray(data.carreras)) return false;
           set({
-            carreras: (data.carreras as Carrera[]).map(migrarCarrera).map(aplicarNombresAnteriores),
+            carreras: (data.carreras as Carrera[]).map((c) =>
+              normalizarCarrera(c, data.historia ?? []),
+            ),
             carreraActivaId: data.carreraActivaId ?? data.carreras[0]?.id ?? null,
             historia: data.historia ?? [],
             oferta: data.oferta ?? [],
@@ -433,13 +449,15 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "unigram-state",
-      version: 3,
+      version: 4,
       // v1→v2: cursada aparte del plan. v2→v3: rellenar `nombreAnterior` desde
-      // la plantilla sin perder datos del usuario.
+      // la plantilla sin perder datos del usuario. v3→v4: sumar materias nuevas
+      // de la plantilla (ej. ACA EF_TI19b) cruzadas con la historia.
       migrate: (persisted) => {
-        const s = persisted as { carreras?: Carrera[] } | undefined;
+        const s = persisted as { carreras?: Carrera[]; historia?: EntradaHistoria[] } | undefined;
         if (s && Array.isArray(s.carreras)) {
-          s.carreras = s.carreras.map(migrarCarrera).map(aplicarNombresAnteriores);
+          const historia = s.historia ?? [];
+          s.carreras = s.carreras.map((c) => normalizarCarrera(c, historia));
         }
         return s as AppState;
       },

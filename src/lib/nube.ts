@@ -290,7 +290,9 @@ function aplicarNube(forzar = false) {
       ...st.carreras.map((c) => c.id).filter((id) => s.nube.carreras.has(id)),
       ...[...s.nube.carreras.keys()].filter((id) => !locales.has(id)),
     ];
-    patch.carreras = orden.map((id) => normalizarCarrera(s.nube.carreras.get(id)!.obj));
+    // La historia de la nube (si llegó) completa materias nuevas de la plantilla.
+    const historiaRef = s.nube.historia?.obj ?? st.historia;
+    patch.carreras = orden.map((id) => normalizarCarrera(s.nube.carreras.get(id)!.obj, historiaRef));
     if (!patch.carreras.some((c) => c.id === st.carreraActivaId)) {
       patch.carreraActivaId = patch.carreras[0]?.id ?? null;
     }
