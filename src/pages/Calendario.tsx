@@ -1,8 +1,17 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, GraduationCap } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  MapPin,
+  FileText,
+  BookOpen,
+} from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
+import { EnCursoModal, TURNOS } from "@/components/materia/EnCursoModal";
 import { cn } from "@/lib/utils";
 import { useActiveCarrera } from "@/store/useAppStore";
 import type { Materia } from "@/types";
@@ -12,6 +21,7 @@ const MESES = [
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
 ];
 const DOW = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const DIAS_LARGOS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
 // Nombre de día (como se guarda en `dias`) → índice getDay() (0=Dom..6=Sáb).
 const DIA_IDX: Record<string, number> = {
@@ -36,10 +46,20 @@ function fechaANum(s?: string): number | null {
   return f ? f.y * 10000 + f.m * 100 + f.d : null;
 }
 
+interface Examen {
+  mat: Materia;
+  label: string; // "P1", "Final", ...
+  nombreLargo: string; // "Parcial 1", ...
+}
+
+type Abierta = { materia: Materia; seccion: "info" | "examenes" } | null;
+
 export function Calendario() {
   const carrera = useActiveCarrera();
   const hoy = new Date();
   const [ver, setVer] = useState({ y: hoy.getFullYear(), m: hoy.getMonth() }); // m: 0-11
+  const [diaSel, setDiaSel] = useState<number | null>(hoy.getDate());
+  const [abierta, setAbierta] = useState<Abierta>(null);
 
   const materias = carrera?.materias ?? [];
   const cursadas = carrera?.cursadas ?? {};
@@ -55,22 +75,22 @@ export function Calendario() {
     return true;
   };
 
-  // Eventos con fecha (parciales + examen final) en el mes visible.
+  // Exámenes con fecha (parciales, recuperatorios, final) en el mes visible.
   const eventos = useMemo(() => {
-    const map: Record<number, { mat: Materia; label: string }[]> = {};
-    const push = (fechaStr: string | undefined, mat: Materia, label: string) => {
+    const map: Record<number, Examen[]> = {};
+    const push = (fechaStr: string | undefined, mat: Materia, label: string, nombreLargo: string) => {
       const f = parseFecha(fechaStr);
       if (!f || f.m - 1 !== ver.m || f.y !== ver.y) return;
-      (map[f.d] ??= []).push({ mat, label });
+      (map[f.d] ??= []).push({ mat, label, nombreLargo });
     };
     for (const mat of materias) {
       const c = cursadas[mat.id];
       if (!c) continue;
-      push(c.fechaParcial1, mat, "P1");
-      push(c.fechaParcial2, mat, "P2");
-      push(c.fechaRecuperatorio1, mat, "R1");
-      push(c.fechaRecuperatorio2, mat, "R2");
-      push(c.fechaExamen, mat, "Final");
+      push(c.fechaParcial1, mat, "P1", "Parcial 1");
+      push(c.fechaParcial2, mat, "P2", "Parcial 2");
+      push(c.fechaRecuperatorio1, mat, "R1", "Recuperatorio 1");
+      push(c.fechaRecuperatorio2, mat, "R2", "Recuperatorio 2");
+      push(c.fechaExamen, mat, "Final", "Final");
     }
     return map;
   }, [materias, cursadas, ver]);
@@ -112,6 +132,9 @@ export function Calendario() {
   const esHoy = (d: number) =>
     d === hoy.getDate() && ver.m === hoy.getMonth() && ver.y === hoy.getFullYear();
 
+  const cursadasDelDia = (d: number) =>
+    dentroDelCuatri(ver.y, ver.m, d) ? (cursadasPorDow[new Date(ver.y, ver.m, d).getDay()] ?? []) : [];
+
   // Límites de navegación: si hay cuatrimestre configurado, se acota a esos
   // meses; si no, hoy ± 6 meses. Evita vagar por meses vacíos.
   const monthIdx = (y: number, m: number) => y * 12 + m;
@@ -124,12 +147,25 @@ export function Calendario() {
   const puedeAtras = verIdx > minIdx;
   const puedeAdelante = verIdx < maxIdx;
 
-  const cambiarMes = (delta: number) =>
+  const cambiarMes = (delta: number) => {
     setVer(({ y, m }) => {
       const ni = monthIdx(y, m) + delta;
       if (ni < minIdx || ni > maxIdx) return { y, m };
       return { y: Math.floor(ni / 12), m: ((ni % 12) + 12) % 12 };
     });
+    setDiaSel(null);
+  };
+
+  const irAHoy = () => {
+    setVer({ y: hoy.getFullYear(), m: hoy.getMonth() });
+    setDiaSel(hoy.getDate());
+  };
+
+  const abrirCursada = (materia: Materia) => setAbierta({ materia, seccion: "info" });
+  const abrirExamen = (materia: Materia) => setAbierta({ materia, seccion: "examenes" });
+
+  const selExamenes = diaSel ? (eventos[diaSel] ?? []) : [];
+  const selCursadas = diaSel ? cursadasDelDia(diaSel) : [];
 
   return (
     <div className="space-y-4">
@@ -140,6 +176,7 @@ export function Calendario() {
             size="icon-sm"
             disabled={!puedeAtras}
             onClick={() => cambiarMes(-1)}
+            aria-label="Mes anterior"
           >
             <ChevronLeft className="size-4" />
           </Button>
@@ -151,15 +188,12 @@ export function Calendario() {
             size="icon-sm"
             disabled={!puedeAdelante}
             onClick={() => cambiarMes(1)}
+            aria-label="Mes siguiente"
           >
             <ChevronRight className="size-4" />
           </Button>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setVer({ y: hoy.getFullYear(), m: hoy.getMonth() })}
-        >
+        <Button variant="outline" size="sm" onClick={irAHoy}>
           Hoy
         </Button>
       </div>
@@ -167,66 +201,105 @@ export function Calendario() {
       {/* Referencias */}
       <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
-          <div className="size-3 rounded" style={{ background: "var(--warning)" }} /> Parcial / Examen
+          <div className="size-2.5 rounded-full" style={{ background: "var(--warning)" }} /> Parcial / Examen
         </div>
         <div className="flex items-center gap-2">
-          <div className="size-3 rounded" style={{ background: "var(--en-curso)" }} /> Cursada
+          <div className="size-2.5 rounded-full" style={{ background: "var(--en-curso)" }} /> Cursada
         </div>
       </div>
 
-      <Card>
+      <Card className="py-3 sm:py-4">
         <CardContent className="px-2 sm:px-4">
           {/* Encabezado días */}
-          <div className="grid grid-cols-7 border-b pb-2 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-xs">
+          <div className="grid grid-cols-7 pb-2 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-xs">
             {DOW.map((d) => (
               <div key={d}>{d}</div>
             ))}
           </div>
 
           {/* Celdas */}
-          <div className="grid grid-cols-7">
+          <div className="grid grid-cols-7 gap-1">
             {celdas.map((d, i) => {
-              if (d === null) return <div key={i} className="min-h-20 border-b border-r" />;
-              const getDay = new Date(ver.y, ver.m, d).getDay();
+              if (d === null) return <div key={i} className="min-h-14 sm:min-h-24" />;
               const evs = eventos[d] ?? [];
-              // Cursadas solo dentro del cuatrimestre (si hay rango cargado).
-              const curs = dentroDelCuatri(ver.y, ver.m, d) ? cursadasPorDow[getDay] ?? [] : [];
+              const curs = cursadasDelDia(d);
+              const seleccionado = diaSel === d;
               return (
                 <div
                   key={i}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={seleccionado}
+                  aria-label={`${d} de ${MESES[ver.m]}`}
+                  onClick={() => setDiaSel(d)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDiaSel(d);
+                    }
+                  }}
                   className={cn(
-                    "min-h-20 space-y-0.5 border-b border-r p-1 align-top",
-                    (i + 1) % 7 === 0 && "border-r-0",
+                    "flex min-h-14 cursor-pointer flex-col gap-1 rounded-lg p-1 text-left transition-colors sm:min-h-24 sm:p-1.5",
+                    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                    seleccionado ? "bg-muted ring-1 ring-border" : "hover:bg-muted/50",
                   )}
                 >
-                  <div
+                  <span
                     className={cn(
-                      "inline-flex size-5 items-center justify-center rounded-full text-[11px]",
+                      "inline-flex size-6 items-center justify-center self-center rounded-full text-xs sm:self-start",
                       esHoy(d)
                         ? "bg-primary font-bold text-primary-foreground"
                         : "text-muted-foreground",
                     )}
                   >
                     {d}
+                  </span>
+
+                  {/* Mobile: puntos */}
+                  {(evs.length > 0 || curs.length > 0) && (
+                    <div className="flex flex-wrap justify-center gap-0.5 sm:hidden">
+                      {evs.map((_, k) => (
+                        <span key={"e" + k} className="size-1.5 rounded-full bg-warning" />
+                      ))}
+                      {curs.map((m) => (
+                        <span key={"c" + m.id} className="size-1.5 rounded-full bg-en-curso" />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Desktop: chips clickeables */}
+                  <div className="hidden flex-col gap-1 sm:flex">
+                    {evs.map((ev, k) => (
+                      <button
+                        key={"e" + ev.mat.id + k}
+                        type="button"
+                        title={`${ev.nombreLargo}: ${ev.mat.nombre}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDiaSel(d);
+                          abrirExamen(ev.mat);
+                        }}
+                        className="w-full truncate rounded-md bg-warning/15 px-1.5 py-1 text-left text-[11px] leading-tight text-warning transition-colors hover:bg-warning/25"
+                      >
+                        <span className="font-semibold">{ev.label}</span> {ev.mat.nombre}
+                      </button>
+                    ))}
+                    {curs.map((m) => (
+                      <button
+                        key={"c" + m.id}
+                        type="button"
+                        title={`Cursada: ${m.nombre}${cursadas[m.id]?.aula ? ` · Aula ${cursadas[m.id].aula}` : ""}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDiaSel(d);
+                          abrirCursada(m);
+                        }}
+                        className="w-full truncate rounded-md bg-en-curso/12 px-1.5 py-1 text-left text-[11px] leading-tight text-en-curso transition-colors hover:bg-en-curso/25"
+                      >
+                        {m.nombre}
+                      </button>
+                    ))}
                   </div>
-                  {evs.map((ev, k) => (
-                    <div
-                      key={"e" + ev.mat.id + k}
-                      title={`${ev.label}: ${ev.mat.nombre}`}
-                      className="truncate rounded border-l-2 border-warning bg-warning/10 px-1 py-0.5 text-[9px] leading-tight text-warning sm:text-[10px]"
-                    >
-                      <span className="font-semibold">{ev.label}</span> {ev.mat.nombre}
-                    </div>
-                  ))}
-                  {curs.map((m) => (
-                    <div
-                      key={"c" + m.id}
-                      title={`Cursada: ${m.nombre}${cursadas[m.id]?.aula ? ` · Aula ${cursadas[m.id].aula}` : ""}`}
-                      className="truncate rounded border-l-2 border-en-curso bg-en-curso/10 px-1 py-0.5 text-[9px] leading-tight text-en-curso sm:text-[10px]"
-                    >
-                      {m.nombre}
-                    </div>
-                  ))}
                 </div>
               );
             })}
@@ -234,10 +307,51 @@ export function Calendario() {
         </CardContent>
       </Card>
 
+      {/* Agenda del día seleccionado */}
+      {diaSel != null && (
+        <Card className="py-4">
+          <CardContent className="space-y-3">
+            <div className="text-sm font-semibold">
+              {DIAS_LARGOS[new Date(ver.y, ver.m, diaSel).getDay()]} {diaSel} de {MESES[ver.m]}
+            </div>
+            {selExamenes.length === 0 && selCursadas.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nada agendado para este día.</p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {selExamenes.map((ev, k) => (
+                  <ItemAgenda
+                    key={"e" + ev.mat.id + k}
+                    tipo="examen"
+                    titulo={ev.mat.nombre}
+                    detalle={ev.nombreLargo}
+                    onClick={() => abrirExamen(ev.mat)}
+                  />
+                ))}
+                {selCursadas.map((m) => {
+                  const c = cursadas[m.id];
+                  const t = TURNOS.find((x) => x.id === c?.turno);
+                  return (
+                    <ItemAgenda
+                      key={"c" + m.id}
+                      tipo="cursada"
+                      titulo={m.nombre}
+                      detalle={[t && `${t.label} · ${t.horas}`, c?.comision && `Com ${c.comision}`]
+                        .filter(Boolean)
+                        .join(" · ") || "Cursada"}
+                      aula={c?.aula}
+                      onClick={() => abrirCursada(m)}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <p className="text-xs text-muted-foreground">
-        Las cursadas se muestran en sus días de la semana. Parciales y examen final aparecen en
-        su fecha. Cargá días, aula, parciales y fechas desde el Dashboard (clic en una materia en
-        curso).
+        Las cursadas se muestran en sus días de la semana; parciales y finales, en su fecha. Tocá
+        una materia para ver o editar su cursada.
       </p>
 
       {Object.keys(eventos).length === 0 && Object.keys(cursadasPorDow).length === 0 && (
@@ -245,6 +359,57 @@ export function Calendario() {
           <CalendarDays className="size-4" /> Todavía no hay exámenes ni cursadas cargadas.
         </div>
       )}
+
+      <EnCursoModal
+        materia={abierta?.materia ?? null}
+        carreraId={carrera.id}
+        cursada={abierta ? cursadas[abierta.materia.id] : undefined}
+        seccionInicial={abierta?.seccion}
+        onClose={() => setAbierta(null)}
+      />
     </div>
+  );
+}
+
+function ItemAgenda({
+  tipo,
+  titulo,
+  detalle,
+  aula,
+  onClick,
+}: {
+  tipo: "examen" | "cursada";
+  titulo: string;
+  detalle: string;
+  aula?: string;
+  onClick: () => void;
+}) {
+  const Icon = tipo === "examen" ? FileText : BookOpen;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-start gap-3 rounded-lg bg-muted/40 p-3 text-left ring-1 ring-border transition hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      <span
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-lg",
+          tipo === "examen" ? "bg-warning/15 text-warning" : "bg-en-curso/15 text-en-curso",
+        )}
+      >
+        <Icon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm leading-snug font-medium">{titulo}</span>
+        <span className="mt-0.5 flex flex-wrap gap-x-2.5 text-xs text-muted-foreground">
+          <span>{detalle}</span>
+          {aula && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="size-3" /> {aula}
+            </span>
+          )}
+        </span>
+      </span>
+    </button>
   );
 }

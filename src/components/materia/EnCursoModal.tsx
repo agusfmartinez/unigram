@@ -131,11 +131,14 @@ export function EnCursoModal({
   carreraId,
   cursada,
   onClose,
+  seccionInicial = "info",
 }: {
   materia: Materia | null;
   carreraId: string;
   cursada: Cursada | undefined;
   onClose: () => void;
+  /** Sección del acordeón abierta al abrir (ej. "examenes" desde un parcial). */
+  seccionInicial?: "info" | "examenes";
 }) {
   const updateCursada = useAppStore((s) => s.updateCursada);
   const [comision, setComision] = useState("");
@@ -162,9 +165,13 @@ export function EnCursoModal({
   const [seccion, setSeccion] = useState<"info" | "examenes">("info");
   const [lastId, setLastId] = useState<string | null>(null);
 
+  // Al cerrar se olvida la materia: así reabrir la misma recarga lo guardado
+  // (y no lo que quedó sin guardar al cancelar).
+  if (!materia && lastId !== null) setLastId(null);
+
   if (materia && materia.id !== lastId) {
     setLastId(materia.id);
-    setSeccion("info");
+    setSeccion(seccionInicial);
     setComision(cursada?.comision ?? "");
     setDias(cursada?.dias ?? []);
     setTurno(cursada?.turno);
