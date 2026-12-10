@@ -23,7 +23,7 @@ import {
 import { EmptyState } from "@/components/EmptyState";
 import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import { cn } from "@/lib/utils";
-import { estadoMeta } from "@/lib/estado";
+import { estadoMeta, estaAprobada } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import type { Materia } from "@/types";
 
@@ -71,6 +71,7 @@ export function Correlatividades() {
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>("carrera");
+  const [soloCursables, setSoloCursables] = useState(false);
   const pressTimer = useRef<number | null>(null);
   const longFired = useRef(false);
 
@@ -121,6 +122,24 @@ export function Correlatividades() {
     () => materias.filter((m) => m.esPrincipal && m.codigo && m.anio != null),
     [materias],
   );
+
+  // Pendientes que ya se pueden cursar (todas sus correlativas aprobadas o por
+  // equivalencia) y, para las bloqueadas, qué correlativas les faltan.
+  const { habilitadas, faltantes } = useMemo(() => {
+    const porCodigo = new Map(materias.map((m) => [m.codigo, m]));
+    const hab = new Set<string>();
+    const falt = new Map<string, Materia[]>();
+    for (const m of principales) {
+      if (m.estado !== "pendiente") continue;
+      // Una correlativa que no está en el plan cuenta como faltante (por código).
+      const faltan = (correlatividades[m.codigo] ?? [])
+        .map((c) => porCodigo.get(c) ?? ({ codigo: c, nombre: c, estado: "pendiente" } as Materia))
+        .filter((c) => !estaAprobada(c.estado));
+      if (faltan.length === 0) hab.add(m.codigo);
+      else falt.set(m.codigo, faltan);
+    }
+    return { habilitadas: hab, faltantes: falt };
+  }, [materias, principales, correlatividades]);
 
   // Materias que se dibujan en el mapa: todas, o solo las del título intermedio.
   const hayTecnico = principales.some((m) => m.tituloIntermedio);
@@ -223,8 +242,18 @@ export function Correlatividades() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground ring-1 ring-border">
         <span className="max-w-prose text-pretty">
-          Hacé click en una materia para resaltar sus correlativas. Mantené presionado para ver
-          más info de la materia.
+          {selectedNode && nodeMap[selectedNode] ? (
+            <InfoSeleccion
+              materia={nodeMap[selectedNode]}
+              habilitada={habilitadas.has(selectedNode)}
+              faltan={faltantes.get(selectedNode) ?? []}
+            />
+          ) : (
+            <>
+              Hacé click en una materia para resaltar sus correlativas. Mantené presionado para
+              ver más info de la materia.
+            </>
+          )}
         </span>
         <div className="flex gap-2">
           {selectedNode && (
@@ -250,20 +279,32 @@ export function Correlatividades() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-      {hayTecnico && (
-        <VistaToggle
-          value={vista}
+      <div className="flex flex-wrap gap-2">
+        {hayTecnico && (
+          <VistaToggle
+            value={vista}
+            onChange={(v) => {
+              setVista(v);
+              setSelectedNode(null);
+            }}
+          />
+        )}
+        <Segmentado
+          value={soloCursables}
           onChange={(v) => {
-            setVista(v);
+            setSoloCursables(v);
             setSelectedNode(null);
           }}
+          opciones={[
+            [false, "Todas"],
+            [true, "Puedo cursar"],
+          ]}
         />
-      )}
+      </div>
       <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         {[
           { color: "var(--aprobado)", label: "Aprobada" },
           { color: "var(--en-curso)", label: "En curso" },
-          { color: "var(--pendiente)", label: "Pendiente" },
           { color: "var(--warning)", label: "Equivalencia" },
         ].map((l) => (
           <div key={l.label} className="flex items-center gap-2">
@@ -271,6 +312,14 @@ export function Correlatividades() {
             {l.label}
           </div>
         ))}
+        <div className="flex items-center gap-2">
+          <div className="size-3 rounded border-[1.5px] border-foreground bg-card" />
+          Habilitada
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="size-3 rounded border border-dashed border-pendiente opacity-60" />
+          Bloqueada
+        </div>
       </div>
       </div>
 
@@ -286,6 +335,9 @@ export function Correlatividades() {
           <defs>
             <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
               <path d="M0,0 L0,6 L8,3 z" style={{ fill: "var(--aprobado)" }} opacity=".6" />
+            </marker>
+            <marker id="arrow-falta" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" style={{ fill: "var(--destructive)" }} />
             </marker>
             <marker id="arrow-dim" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
               <path d="M0,0 L0,6 L8,3 z" style={{ fill: "var(--border)" }} />
@@ -316,7 +368,15 @@ export function Correlatividades() {
           {edges.map((e, i) => {
             // Solo las flechas entrantes/salientes del nodo seleccionado.
             const isHi = selectedNode != null && (e.src === selectedNode || e.target === selectedNode);
-            const isDim = selectedNode != null && !isHi;
+            const isDim =
+              (selectedNode != null && !isHi) ||
+              (selectedNode == null && soloCursables && !habilitadas.has(e.target));
+            // Correlativa que todavía falta para cursar la materia seleccionada.
+            const isFalta =
+              isHi &&
+              e.target === selectedNode &&
+              (faltantes.get(selectedNode) ?? []).some((f) => f.codigo === e.src);
+            const color = isFalta ? "var(--destructive)" : "var(--aprobado)";
             const x1 = e.from.x + e.from.width / 2;
             const y1 = e.from.y + e.from.height / 2;
             const x2 = e.to.x - e.to.width / 2 - 6;
@@ -328,19 +388,25 @@ export function Correlatividades() {
                 key={i}
                 d={d}
                 fill="none"
-                style={{ stroke: isDim ? "var(--border)" : "var(--aprobado)" }}
+                style={{ stroke: isDim ? "var(--border)" : color }}
                 strokeWidth={isHi ? 2 : 1.25}
-                strokeOpacity={isDim ? 0.25 : highlighted ? 0.9 : 0.35}
-                markerEnd={isDim ? "url(#arrow-dim)" : "url(#arrow)"}
+                strokeDasharray={isFalta ? "6 4" : undefined}
+                strokeOpacity={isDim ? 0.25 : highlighted || soloCursables ? 0.9 : 0.35}
+                markerEnd={isDim ? "url(#arrow-dim)" : isFalta ? "url(#arrow-falta)" : "url(#arrow)"}
               />
             );
           })}
 
           {nodeList.map((n) => {
-            const isDim = highlighted && !highlighted.has(n.codigo);
+            const habilitada = habilitadas.has(n.codigo);
+            const bloqueada = n.estado === "pendiente" && !habilitada;
+            const isDim = highlighted
+              ? !highlighted.has(n.codigo)
+              : soloCursables && !habilitada;
             const isSel = selectedNode === n.codigo;
-            const stateColor = estadoMeta(n.estado).color;
-            // Pendiente queda neutro; el resto se rellena con su color de estado.
+            // Habilitada: borde oscuro y lleno (es lo próximo para cursar).
+            // Bloqueada: gris punteada y apagada.
+            const stateColor = habilitada ? "var(--foreground)" : estadoMeta(n.estado).color;
             const relleno = n.estado === "pendiente" ? 0 : 14;
             return (
               <g
@@ -372,24 +438,35 @@ export function Correlatividades() {
                     // y borde punteado = todavía por hacer.
                     fill: isDim
                       ? "var(--muted)"
-                      : n.estado === "pendiente"
+                      : habilitada
                         ? isSel
-                          ? "color-mix(in srgb, var(--pendiente) 12%, var(--background))"
-                          : "var(--background)"
-                        : `color-mix(in srgb, ${stateColor} ${isSel ? relleno + 12 : relleno}%, var(--card))`,
+                          ? "color-mix(in srgb, var(--foreground) 8%, var(--card))"
+                          : "var(--card)"
+                        : bloqueada
+                          ? isSel
+                            ? "color-mix(in srgb, var(--pendiente) 12%, var(--background))"
+                            : "var(--background)"
+                          : `color-mix(in srgb, ${stateColor} ${isSel ? relleno + 12 : relleno}%, var(--card))`,
                     stroke: isDim ? "var(--muted)" : stateColor,
                   }}
-                  strokeDasharray={n.estado === "pendiente" && !isDim ? "5 3" : undefined}
-                  strokeWidth={isSel ? 2.5 : 1.5}
-                  opacity={isDim ? 0.35 : 1}
+                  strokeDasharray={bloqueada && !isDim ? "5 3" : undefined}
+                  strokeWidth={isSel ? 2.5 : habilitada ? 1.75 : 1.5}
+                  opacity={isDim ? 0.35 : bloqueada && !isSel ? 0.7 : 1}
                 />
                 {/* Punto de estado (esquina superior izquierda). */}
+                <title>
+                  {habilitada
+                    ? `${n.nombre}: podés cursarla`
+                    : bloqueada
+                      ? `${n.nombre}: te falta ${(faltantes.get(n.codigo) ?? []).map((f) => f.nombre).join(", ")}`
+                      : n.nombre}
+                </title>
                 <circle
                   cx={n.x - n.width / 2 + 10}
                   cy={n.y + 10}
                   r={3.5}
                   style={{ fill: stateColor }}
-                  opacity={isDim ? 0.35 : 1}
+                  opacity={isDim ? 0.35 : bloqueada ? 0.7 : 1}
                 />
                 {(() => {
                   const lines = wrapLabel(n.nombre);
@@ -401,7 +478,12 @@ export function Correlatividades() {
                         textAnchor="middle"
                         fontSize="11"
                         fontWeight="600"
-                        style={{ fill: isDim ? "var(--muted-foreground)" : "var(--foreground)" }}
+                        style={{
+                          fill:
+                            isDim || (bloqueada && !isSel)
+                              ? "var(--muted-foreground)"
+                              : "var(--foreground)",
+                        }}
                       >
                         {lines.map((ln, i) => (
                           <tspan key={i} x={n.x} dy={i === 0 ? 0 : 12}>
@@ -427,6 +509,73 @@ export function Correlatividades() {
           })}
         </svg>
       </div>
+    </div>
+  );
+}
+
+/** Texto del banner cuando hay una materia seleccionada: si se puede cursar o qué le falta. */
+function InfoSeleccion({
+  materia,
+  habilitada,
+  faltan,
+}: {
+  materia: Materia;
+  habilitada: boolean;
+  faltan: Materia[];
+}) {
+  const nombre = <strong className="font-semibold text-foreground">{materia.nombre}</strong>;
+  const ESTADO_TXT: Record<string, string> = {
+    aprobado: "ya la aprobaste",
+    equivalencia: "aprobada por equivalencia",
+    en_curso: "la estás cursando",
+  };
+  if (materia.estado !== "pendiente") return <>{nombre}: {ESTADO_TXT[materia.estado]}.</>;
+  if (habilitada) return <>{nombre}: podés cursarla, tenés todas sus correlativas.</>;
+  const enCurso = faltan.filter((f) => f.estado === "en_curso");
+  const resto = faltan.filter((f) => f.estado !== "en_curso");
+  const lista = (ms: Materia[]) => ms.map((m) => m.nombre).join(", ");
+  return (
+    <>
+      {nombre}:{" "}
+      {resto.length > 0 && (
+        <>
+          te falta aprobar <span className="text-destructive">{lista(resto)}</span>.{" "}
+        </>
+      )}
+      {enCurso.length > 0 && <>Se habilita cuando apruebes {lista(enCurso)}.</>}
+    </>
+  );
+}
+
+/** Selector segmentado genérico (mismo estilo que VistaToggle). */
+function Segmentado<T extends string | boolean>({
+  value,
+  onChange,
+  opciones,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  opciones: readonly (readonly [T, string])[];
+}) {
+  return (
+    <div role="tablist" className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm">
+      {opciones.map(([v, label]) => (
+        <button
+          key={label}
+          type="button"
+          role="tab"
+          aria-selected={value === v}
+          onClick={() => onChange(v)}
+          className={cn(
+            "rounded-md px-3 py-1.5 font-medium whitespace-nowrap transition-colors",
+            value === v
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }
