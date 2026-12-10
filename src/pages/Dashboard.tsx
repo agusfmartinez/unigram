@@ -120,6 +120,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
   const setFocusMateria = useAppStore((s) => s.setFocusMateria);
   const [editCursada, setEditCursada] = useState<Materia | null>(null);
   const [cuatriOpen, setCuatriOpen] = useState(false);
+  const [vista, setVista] = useState<"carrera" | "tecnico">("carrera");
 
   // Ir al Plan de Estudios y resaltar la materia.
   const irAPlan = (codigo: string) => {
@@ -162,6 +163,20 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
     const tecnico = principales.filter((m) => m.tituloIntermedio);
     const tecnicoAprob = tecnico.filter((m) => estaAprobada(m.estado));
     const tecnicoPct = tecnico.length > 0 ? Math.round((tecnicoAprob.length / tecnico.length) * 100) : 0;
+    const tecnicoNotas = tecnico
+      .map((m) => m.nota)
+      .filter((n): n is number => typeof n === "number");
+    const tecnicoStats = {
+      total: tecnico.length,
+      aprobadas: tecnicoAprob.length,
+      pendientes: tecnico.filter((m) => m.estado === "pendiente").length,
+      enCurso: tecnico.filter((m) => m.estado === "en_curso").length,
+      notas: tecnicoNotas.length,
+      promedio:
+        tecnicoNotas.length > 0
+          ? (tecnicoNotas.reduce((s, n) => s + n, 0) / tecnicoNotas.length).toFixed(2)
+          : "—",
+    };
 
     return {
       principales,
@@ -176,8 +191,29 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
       tecnico,
       tecnicoAprob,
       tecnicoPct,
+      tecnicoStats,
     };
   }, [materias]);
+
+  const hayTecnico = stats.tecnico.length > 0;
+  const verTecnico = hayTecnico && vista === "tecnico";
+  const metricas = verTecnico
+    ? {
+        aprobadas: stats.tecnicoStats.aprobadas,
+        total: stats.tecnicoStats.total,
+        pendientes: stats.tecnicoStats.pendientes,
+        enCurso: stats.tecnicoStats.enCurso,
+        promedio: stats.tecnicoStats.promedio,
+        notas: stats.tecnicoStats.notas,
+      }
+    : {
+        aprobadas: stats.aprobadas.length,
+        total: stats.principales.length,
+        pendientes: stats.pendientes.length,
+        enCurso: stats.enCurso.length,
+        promedio: stats.promedio,
+        notas: stats.notas.length,
+      };
 
   if (!carrera) {
     return (
@@ -198,31 +234,62 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard
-          title="Materias aprobadas"
-          value={stats.aprobadas.length}
-          sub={`de ${stats.principales.length} del plan`}
-          color="var(--aprobado)"
-        />
-        <StatCard
-          title="Materias restantes"
-          value={stats.pendientes.length}
-          sub="por cursar"
-          color="var(--pendiente)"
-        />
-        <StatCard
-          title="Materias en curso"
-          value={stats.enCurso.length}
-          sub="este cuatrimestre"
-          color="var(--en-curso)"
-        />
-        <StatCard
-          title="Promedio general"
-          value={stats.promedio}
-          sub={`sobre ${stats.notas.length} calificaciones`}
-          color={stats.notas.length > 0 ? colorPromedio(parseFloat(stats.promedio)) : undefined}
-        />
+      <div className="space-y-3">
+        {hayTecnico && (
+          <div
+            role="tablist"
+            aria-label="Métricas de"
+            className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm"
+          >
+            {(
+              [
+                ["carrera", "Carrera completa"],
+                ["tecnico", "Título intermedio"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={vista === id}
+                onClick={() => setVista(id)}
+                className={cn(
+                  "rounded-md px-3 py-1.5 font-medium transition-colors",
+                  vista === id
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <StatCard
+            title="Materias aprobadas"
+            value={metricas.aprobadas}
+            sub={`de ${metricas.total} ${verTecnico ? "del título intermedio" : "del plan"}`}
+            color="var(--aprobado)"
+          />
+          <StatCard
+            title="Materias restantes"
+            value={metricas.pendientes}
+            sub="por cursar"
+            color="var(--pendiente)"
+          />
+          <StatCard
+            title="Materias en curso"
+            value={metricas.enCurso}
+            sub="este cuatrimestre"
+            color="var(--en-curso)"
+          />
+          <StatCard
+            title={verTecnico ? "Promedio título intermedio" : "Promedio general"}
+            value={metricas.promedio}
+            sub={`sobre ${metricas.notas} calificaciones`}
+            color={metricas.notas > 0 ? colorPromedio(parseFloat(metricas.promedio)) : undefined}
+          />
+        </div>
       </div>
 
       {stats.enCurso.length > 0 && (
@@ -266,17 +333,19 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
         <ProximosEventos materias={stats.enCurso} cursadas={cursadas} carrera={carrera} />
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={cn("grid gap-4", hayTecnico && "lg:grid-cols-2")}>
         <AvanceCard
-          titulo="Avance Licenciatura"
+          titulo={`Avance ${carrera.nombre}`}
           pct={stats.pct}
           gradient="linear-gradient(90deg,#4ade80,#38bdf8)"
         />
-        <AvanceCard
-          titulo="Avance título intermedio"
-          pct={stats.tecnicoPct}
-          gradient="linear-gradient(90deg,#a78bfa,#f472b6)"
-        />
+        {hayTecnico && (
+          <AvanceCard
+            titulo="Avance título intermedio"
+            pct={stats.tecnicoPct}
+            gradient="linear-gradient(90deg,#a78bfa,#f472b6)"
+          />
+        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
