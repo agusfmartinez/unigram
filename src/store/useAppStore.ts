@@ -11,6 +11,7 @@ import type {
 } from "@/types";
 import { seedCorrelatividades } from "@/lib/correlatividades";
 import { SEED_CARRERA, SEED_PLANES } from "@/data/seedCarrera";
+import { categoriaAcaDe } from "@/lib/creditos";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -153,11 +154,34 @@ function aplicarNombresAnteriores(c: Carrera): Carrera {
  */
 function completarDesdePlantilla(c: Carrera, historia: EntradaHistoria[]): Carrera {
   const plan = SEED_PLANES.find((p) => p.id === c.id);
-  if (!plan) return c;
-  const codigos = new Set(c.materias.map((m) => m.codigo));
-  const faltantes = plan.materias.filter((m) => m.codigo && !codigos.has(m.codigo));
-  if (faltantes.length === 0) return c;
-  return { ...c, materias: [...c.materias, ...mergeEstados(faltantes, historia)] };
+  let out = c;
+  if (plan) {
+    const codigos = new Set(c.materias.map((m) => m.codigo));
+    const faltantes = plan.materias.filter((m) => m.codigo && !codigos.has(m.codigo));
+    if (faltantes.length > 0) {
+      out = { ...c, materias: [...c.materias, ...mergeEstados(faltantes, historia)] };
+    }
+  }
+  return completarCategoriasAca(out, plan);
+}
+
+/**
+ * Completa `categoriaAca` (UC/EF) en actividades de crédito que no la tienen:
+ * primero desde la plantilla, si no por código. No pisa valores existentes.
+ */
+function completarCategoriasAca(c: Carrera, plan?: Carrera): Carrera {
+  const dePlantilla = new Map(
+    (plan?.materias ?? []).filter((m) => m.categoriaAca).map((m) => [m.codigo, m.categoriaAca!]),
+  );
+  let changed = false;
+  const materias = c.materias.map((m) => {
+    if (m.esPrincipal || m.categoriaAca) return m;
+    const cat = dePlantilla.get(m.codigo) ?? categoriaAcaDe(m.codigo);
+    if (!cat) return m;
+    changed = true;
+    return { ...m, categoriaAca: cat };
+  });
+  return changed ? { ...c, materias } : c;
 }
 
 /** Migra y completa una carrera venida de afuera (backup o nube). */
@@ -449,10 +473,11 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "unigram-state",
-      version: 4,
+      version: 5,
       // v1→v2: cursada aparte del plan. v2→v3: rellenar `nombreAnterior` desde
       // la plantilla sin perder datos del usuario. v3→v4: sumar materias nuevas
-      // de la plantilla (ej. ACA EF_TI19b) cruzadas con la historia.
+      // de la plantilla (ej. ACA EF_TI19b) cruzadas con la historia. v4→v5:
+      // catálogo ACA completo + categoría SACAU (UC/EF) en cada actividad.
       migrate: (persisted) => {
         const s = persisted as { carreras?: Carrera[]; historia?: EntradaHistoria[] } | undefined;
         if (s && Array.isArray(s.carreras)) {

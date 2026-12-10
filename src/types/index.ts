@@ -4,6 +4,7 @@ export type EstadoMateria = "aprobado" | "en_curso" | "pendiente" | "equivalenci
 export type Turno = "manana" | "tarde" | "noche";
 export type TipoMateria = "materia" | "credito";
 export type Nota = number | "C" | null;
+export type CategoriaAca = "UC" | "EF";
 
 /** Materia del plan de estudios de una carrera. */
 export interface Materia {
@@ -22,6 +23,12 @@ export interface Materia {
   esPrincipal: boolean; // true si es materia del plan principal (no crédito/genérica)
   fecha?: string; // fecha de aprobación (DD/MM/YYYY), editable a mano
   tituloIntermedio?: boolean; // true si cuenta para el título intermedio (Técnico en Programación)
+  /**
+   * Categoría SACAU de una actividad de crédito ACA: "UC" (unidad curricular /
+   * materia electiva, incluye las AU) o "EF" (experiencia formativa). Solo en
+   * materias no principales.
+   */
+  categoriaAca?: CategoriaAca;
 }
 
 /**

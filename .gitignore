@@ -14,3 +14,7 @@ dist-ssr
 
 # vite-plugin-pwa generated
 dev-dist
+
+# Exportes del SIU con datos personales (nombre, legajo): nunca al repo
+/*.xls
+/*.xlsx
