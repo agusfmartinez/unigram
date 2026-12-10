@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAppStore } from "@/store/useAppStore";
 import { entrar, hayFirebase, salir, useCuenta, type EstadoSync } from "@/store/useCuenta";
 
 const ESTADO_LABEL: Record<EstadoSync, string> = {
@@ -33,6 +34,7 @@ export function EstadoIcono({ estado, className }: { estado: EstadoSync; classNa
 /** Botón de cuenta para el pie del sidebar: login con Google o menú de sesión. */
 export function CuentaBoton({ collapsed = false }: { collapsed?: boolean }) {
   const { listo, usuario, estado, error } = useCuenta();
+  const alumno = useAppStore((s) => s.alumno);
   const [entrando, setEntrando] = useState(false);
 
   if (!hayFirebase) return null;
@@ -109,6 +111,11 @@ export function CuentaBoton({ collapsed = false }: { collapsed?: boolean }) {
         <DropdownMenuLabel className="font-normal">
           <div className="truncate text-sm font-medium">{usuario.nombre}</div>
           <div className="truncate text-xs text-muted-foreground">{usuario.email}</div>
+          {alumno?.legajo && (
+            <div className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
+              Legajo {alumno.legajo}
+            </div>
+          )}
         </DropdownMenuLabel>
         {error && <p className="px-2 pb-1.5 text-xs text-destructive">{error}</p>}
         <DropdownMenuSeparator />

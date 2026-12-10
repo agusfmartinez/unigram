@@ -95,7 +95,6 @@ function AvanceCard({ titulo, pct, gradient }: { titulo: string; pct: number; gr
 
 export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) {
   const carrera = useActiveCarrera();
-  const alumno = useAppStore((s) => s.alumno);
   const setFocusMateria = useAppStore((s) => s.setFocusMateria);
   const [editCursada, setEditCursada] = useState<Materia | null>(null);
   const [cuatriOpen, setCuatriOpen] = useState(false);
@@ -206,17 +205,6 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
 
   return (
     <div className="space-y-6">
-      {alumno && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className="font-semibold">{alumno.nombre}</span>
-          {alumno.legajo && (
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              Legajo {alumno.legajo}
-            </span>
-          )}
-          <span className="text-muted-foreground">{carrera.nombre}</span>
-        </div>
-      )}
 
       <div className="space-y-3">
         {hayTecnico && <VistaToggle value={vista} onChange={setVista} />}

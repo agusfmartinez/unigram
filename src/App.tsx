@@ -16,10 +16,11 @@ import { Oferta } from "@/pages/Oferta";
 import { Importar } from "@/pages/Importar";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { ConflictoSync } from "@/components/cuenta/ConflictoSync";
-import { useHasData } from "@/store/useAppStore";
+import { useActiveCarrera, useHasData } from "@/store/useAppStore";
 
 export default function App() {
   const hasData = useHasData();
+  const carreraActiva = useActiveCarrera();
   const [page, setPage] = useState<PageId>("importar");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -105,7 +106,10 @@ export default function App() {
 
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-bold">{meta.title}</h1>
-            <p className="truncate text-xs text-muted-foreground">{meta.sub}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {/* En el home, el subtítulo es la carrera completa (el selector la corta). */}
+              {page === "dashboard" && carreraActiva ? carreraActiva.nombre : meta.sub}
+            </p>
           </div>
           <ThemeToggle />
         </header>

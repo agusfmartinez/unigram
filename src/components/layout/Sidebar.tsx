@@ -2,7 +2,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV, type PageId } from "./nav";
 import { CarreraSelector } from "./CarreraSelector";
-import { useAppStore, useActiveCarrera } from "@/store/useAppStore";
 import { hayFirebase } from "@/store/useCuenta";
 import { CuentaBoton } from "@/components/cuenta/CuentaBoton";
 
@@ -19,8 +18,6 @@ const SECTION_LABEL: Record<string, string> = {
 };
 
 export function Sidebar({ page, onNavigate, collapsed = false, onToggleCollapse }: SidebarProps) {
-  const alumno = useAppStore((s) => s.alumno);
-  const carreraActiva = useActiveCarrera();
   const sections = [...new Set(NAV.map((n) => n.section))];
 
   return (
@@ -31,12 +28,7 @@ export function Sidebar({ page, onNavigate, collapsed = false, onToggleCollapse 
           Uni
         </div>
         {!collapsed && (
-          <div className="overflow-hidden">
-            <div className="truncate text-sm font-bold leading-tight">Unigram</div>
-            <div className="truncate text-xs text-muted-foreground">
-              {alumno ? alumno.nombre.split(" ")[0] : carreraActiva?.nombre ?? "Sin datos"}
-            </div>
-          </div>
+          <div className="truncate text-base font-bold tracking-tight">Unigram</div>
         )}
       </div>
 

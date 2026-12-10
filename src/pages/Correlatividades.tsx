@@ -368,15 +368,18 @@ export function Correlatividades() {
                   height={n.height}
                   rx={8}
                   style={{
+                    // Pendiente: sin relleno propio (queda "detrás" de lo cursado)
+                    // y borde punteado = todavía por hacer.
                     fill: isDim
                       ? "var(--muted)"
-                      : `color-mix(in srgb, ${stateColor} ${isSel ? relleno + 12 : relleno}%, var(--card))`,
-                    stroke: isDim
-                      ? "var(--muted)"
                       : n.estado === "pendiente"
-                        ? "var(--border)"
-                        : stateColor,
+                        ? isSel
+                          ? "color-mix(in srgb, var(--pendiente) 12%, var(--background))"
+                          : "var(--background)"
+                        : `color-mix(in srgb, ${stateColor} ${isSel ? relleno + 12 : relleno}%, var(--card))`,
+                    stroke: isDim ? "var(--muted)" : stateColor,
                   }}
+                  strokeDasharray={n.estado === "pendiente" && !isDim ? "5 3" : undefined}
                   strokeWidth={isSel ? 2.5 : 1.5}
                   opacity={isDim ? 0.35 : 1}
                 />
