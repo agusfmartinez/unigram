@@ -12,6 +12,7 @@ import type {
 import { seedCorrelatividades } from "@/lib/correlatividades";
 import { SEED_CARRERA, SEED_PLANES } from "@/data/seedCarrera";
 import { categoriaAcaDe } from "@/lib/creditos";
+import { estaAprobada } from "@/lib/estado";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -36,8 +37,12 @@ function fechaKey(f: string): string {
 
 const esEquiv = (h: EntradaHistoria) =>
   /equivalencia/i.test(h.tipo) || /equivalencia/i.test(h.resultado);
+// Las ACA sin nota numérica vienen con nota "C" / "C (Aprobado)" o con el
+// resultado vacío: también cuentan como aprobadas. ("Desaprobado" no matchea:
+// el regex exige que empiece con "aprob" / "promoc").
 const esAprobado = (h: EntradaHistoria) =>
-  h.resultado === "Promocionado" || h.resultado === "Aprobado";
+  /^(aprobad|promocion)/i.test(h.resultado.trim()) ||
+  /^(c\b|aprobad|promocion)/i.test(h.nota.trim());
 const esEnCurso = (h: EntradaHistoria) =>
   /en curso/i.test(h.tipo) || /en curso/i.test(h.resultado);
 
@@ -186,7 +191,28 @@ function completarCategoriasAca(c: Carrera, plan?: Carrera): Carrera {
 
 /** Migra y completa una carrera venida de afuera (backup o nube). */
 export const normalizarCarrera = (c: Carrera, historia: EntradaHistoria[] = []): Carrera =>
-  completarDesdePlantilla(aplicarNombresAnteriores(migrarCarrera(c)), historia);
+  aprobarAcaDesdeHistoria(
+    completarDesdePlantilla(aplicarNombresAnteriores(migrarCarrera(c)), historia),
+    historia,
+  );
+
+/**
+ * Actividades de crédito (no principales) que siguen pendientes pero la
+ * historia ya da por aprobadas (ej. ACA con nota "C"): las marca aprobadas.
+ * Solo sube de pendiente/en curso a aprobado; nunca baja un estado.
+ */
+function aprobarAcaDesdeHistoria(c: Carrera, historia: EntradaHistoria[]): Carrera {
+  if (historia.length === 0) return c;
+  let changed = false;
+  const materias = c.materias.map((m) => {
+    if (m.esPrincipal || !m.codigo || estaAprobada(m.estado)) return m;
+    const ap = historia.filter((h) => h.codigo === m.codigo && esAprobado(h)).sort(masReciente)[0];
+    if (!ap) return m;
+    changed = true;
+    return { ...m, estado: "aprobado" as const, nota: ap.notaNum ?? m.nota, fecha: ap.fecha || m.fecha };
+  });
+  return changed ? { ...c, materias } : c;
+}
 
 /** Qué cambió al importar la historia (por código, sin repetir entre carreras). */
 export interface ResumenImportHistoria {
@@ -473,11 +499,12 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "unigram-state",
-      version: 5,
+      version: 6,
       // v1→v2: cursada aparte del plan. v2→v3: rellenar `nombreAnterior` desde
       // la plantilla sin perder datos del usuario. v3→v4: sumar materias nuevas
       // de la plantilla (ej. ACA EF_TI19b) cruzadas con la historia. v4→v5:
       // catálogo ACA completo + categoría SACAU (UC/EF) en cada actividad.
+      // v5→v6: ACA aprobadas en la historia sin nota numérica ("C").
       migrate: (persisted) => {
         const s = persisted as { carreras?: Carrera[]; historia?: EntradaHistoria[] } | undefined;
         if (s && Array.isArray(s.carreras)) {
