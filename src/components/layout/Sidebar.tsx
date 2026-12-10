@@ -3,6 +3,8 @@ import { cn } from "@/lib/utils";
 import { NAV, type PageId } from "./nav";
 import { CarreraSelector } from "./CarreraSelector";
 import { useAppStore, useActiveCarrera } from "@/store/useAppStore";
+import { hayFirebase } from "@/store/useCuenta";
+import { CuentaBoton } from "@/components/cuenta/CuentaBoton";
 
 interface SidebarProps {
   page: PageId;
@@ -78,6 +80,13 @@ export function Sidebar({ page, onNavigate, collapsed = false, onToggleCollapse 
           </div>
         ))}
       </nav>
+
+      {/* Cuenta / sincronización */}
+      {hayFirebase && (
+        <div className="border-t border-sidebar-border p-2">
+          <CuentaBoton collapsed={collapsed} />
+        </div>
+      )}
 
       {/* Footer collapse (desktop only) */}
       {onToggleCollapse && (

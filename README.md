@@ -3,7 +3,7 @@
 Web app para que estudiantes universitarios hagan seguimiento de su carrera académica, importando datos directamente desde el **SIU Guaraní** (sistema de gestión académica usado en universidades argentinas).
 ![alt text](public/img/unigram.webp)
 
-Sin backend: todo vive en el cliente (`localStorage`). No hay login ni cuenta.
+Funciona 100% en el cliente (`localStorage`), sin cuenta. Opcionalmente, iniciando sesión con Google, los datos se sincronizan solos entre dispositivos vía Firebase (Firestore).
 
 **Referencia actual:** UNAHUR — Tecnicatura Universitaria en Programación (TUP) / Licenciatura en Informática.
 
@@ -54,4 +54,16 @@ npm run lint      # chequeo de tipos
 
 1. Exportar desde el SIU Guaraní los XLS de plan de estudios, historia académica y/u oferta de materias.
 2. Importarlos desde la sección **Importar** de la app.
-3. Los datos quedan guardados en `localStorage` del navegador (no se envían a ningún servidor).
+3. Los datos quedan guardados en `localStorage` del navegador. Si iniciás sesión con Google, además se sincronizan con tu cuenta.
+
+## Sincronización (Firebase)
+
+Opcional. Sin las variables `VITE_FIREBASE_*` la app anda solo local y no muestra login.
+
+1. Crear un proyecto en [Firebase Console](https://console.firebase.google.com/) y agregar una app **Web**.
+2. **Authentication** → Sign-in method → habilitar **Google**. En *Settings → Authorized domains* agregar el dominio de producción, sin `https://` (ej. `webunigram.vercel.app`).
+3. **Firestore Database** → crear base. En *Rules* pegar el contenido de [`firestore.rules`](firestore.rules) y publicar.
+4. Copiar `.env.example` a `.env.local` y completar con la config del SDK.
+5. Para el deploy, cargar las mismas variables en el hosting: en Vercel, *Project → Settings → Environment Variables* (y redeployar); en GitHub Actions, *Settings → Secrets and variables → Actions → Variables*.
+
+Modelo: `usuarios/{uid}` (alumno), `usuarios/{uid}/carreras/{id}` (un doc por carrera), `usuarios/{uid}/datos/{historia|oferta}`. Los cambios se suben solos (debounce) y llegan en vivo a los otros dispositivos. En el primer login, si el dispositivo y la cuenta tienen datos distintos, la app pregunta cuáles conservar.

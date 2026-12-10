@@ -37,34 +37,12 @@ import { parseHistoriaAcademica } from "@/lib/parsers/parseHistoriaAcademica";
 import { parseOferta } from "@/lib/parsers/parseOferta";
 import { useAppStore, useHasData } from "@/store/useAppStore";
 import { SEED_PLANES } from "@/data/seedCarrera";
-import { isDriveConfigured, saveToDrive, loadFromDrive } from "@/lib/googleDrive";
+import { GoogleIcon } from "@/components/GoogleIcon";
+import { EstadoIcono } from "@/components/cuenta/CuentaBoton";
+import { entrar, hayFirebase, salir, useCuenta } from "@/store/useCuenta";
 import type { PageId } from "@/components/layout/nav";
 
 type Tipo = "plan" | "historia" | "oferta";
-
-/** Logo "G" de Google (multicolor). */
-function GoogleIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
-      <path
-        fill="#EA4335"
-        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-      />
-      <path
-        fill="#4285F4"
-        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-      />
-      <path
-        fill="#34A853"
-        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-      />
-    </svg>
-  );
-}
 
 export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const importPlan = useAppStore((s) => s.importPlan);
@@ -197,7 +175,9 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
 
   const handleClear = async () => {
     const ok = await confirmar(
-      "¿Borrar TODOS los datos guardados? Esta acción no se puede deshacer.",
+      usuario
+        ? "¿Borrar TODOS los datos? Se borran en este dispositivo y en tu cuenta (todos tus dispositivos). Esta acción no se puede deshacer.\n\nSi solo querés limpiar este dispositivo, cerrá sesión antes."
+        : "¿Borrar TODOS los datos guardados? Esta acción no se puede deshacer.",
       { danger: true, okLabel: "Borrar todo" },
     );
     if (ok) {
@@ -206,48 +186,15 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     }
   };
 
-  // ─── Google Drive: un solo botón que sincroniza por fecha ──────────────────
-  const driveOn = isDriveConfigured();
-  const [driveBusy, setDriveBusy] = useState(false);
-
-  const sincronizarDrive = async () => {
+  // ─── Cuenta (sincronización con Firebase) ──────────────────────────────────
+  const { usuario, estado: estadoSync, error: errorCuenta, listo: cuentaLista } = useCuenta();
+  const [entrando, setEntrando] = useState(false);
+  const iniciarSesion = async () => {
+    setEntrando(true);
     try {
-      setDriveBusy(true);
-      const res = await loadFromDrive(); // pide token + baja el backup de Drive
-      const localTs = useAppStore.getState().updatedAt || "";
-
-      if (!res) {
-        // No hay nada en Drive todavía → subir lo local.
-        await saveToDrive(exportBackup());
-        setAviso("Sincronizado: se subió tu backup a Google Drive.");
-        return;
-      }
-
-      let remoteTs = "";
-      try {
-        remoteTs = (JSON.parse(res.json).updatedAt as string) || "";
-      } catch {
-        /* backup viejo sin fecha */
-      }
-
-      if (remoteTs > localTs) {
-        // Drive más reciente → traer.
-        importBackup(res.json);
-        setAviso("Datos actualizados desde Google Drive.");
-        onNavigate("dashboard");
-      } else if (localTs > remoteTs) {
-        // Local más reciente → subir.
-        await saveToDrive(exportBackup());
-        setAviso("Google Drive actualizado con tus cambios.");
-      } else {
-        // Iguales → asegurar copia en Drive.
-        await saveToDrive(exportBackup());
-        setAviso("Sincronización finalizada.");
-      }
-    } catch (e) {
-      setAviso("No se pudo sincronizar con Google Drive: " + (e as Error).message);
+      await entrar();
     } finally {
-      setDriveBusy(false);
+      setEntrando(false);
     }
   };
 
@@ -392,35 +339,48 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         </ol>
       </div>
 
-      {/* 5) Sincronizar con Google Drive */}
-      <Card>
-        <CardContent className="space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <Cloud className="size-4" /> Sincronizar con Google Drive
-          </div>
-          {driveOn ? (
-            <>
-              <p className="text-xs text-muted-foreground">
-                Guardá un backup en tu cuenta de Google y restauralo en cualquier dispositivo.
-              </p>
-              <Button onClick={sincronizarDrive} disabled={driveBusy}>
-                {driveBusy ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <GoogleIcon className="size-4" />
-                )}
-                Sincronizar con Google Drive
-              </Button>
-            </>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Función no configurada. Falta la variable{" "}
-              <code className="rounded bg-muted px-1 py-0.5 font-mono">VITE_GOOGLE_CLIENT_ID</code>{" "}
-              con el OAuth Client ID de Google.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      {/* 5) Cuenta y sincronización */}
+      {hayFirebase && (
+        <Card>
+          <CardContent className="space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Cloud className="size-4" /> Cuenta y sincronización
+            </div>
+            {usuario ? (
+              <>
+                <div className="flex items-center gap-2 text-sm">
+                  <EstadoIcono estado={estadoSync} className="size-4" />
+                  <span>
+                    Sincronizando con <strong>{usuario.email || usuario.nombre}</strong>
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Tus cambios se guardan solos en la nube y aparecen en todos tus dispositivos.
+                </p>
+                <Button variant="outline" onClick={() => salir()}>
+                  Cerrar sesión
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  Iniciá sesión con Google para guardar tus datos en la nube y usarlos en cualquier
+                  dispositivo. Sin sesión, todo queda solo en este navegador.
+                </p>
+                <Button onClick={iniciarSesion} disabled={!cuentaLista || entrando}>
+                  {entrando ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <GoogleIcon className="size-4" />
+                  )}
+                  Iniciar sesión con Google
+                </Button>
+              </>
+            )}
+            {errorCuenta && <p className="text-xs text-destructive">{errorCuenta}</p>}
+          </CardContent>
+        </Card>
+      )}
 
       {/* 6) Backup + borrar */}
       <div className="flex flex-wrap items-center gap-3">

@@ -146,6 +146,10 @@ function aplicarNombresAnteriores(c: Carrera): Carrera {
   return changed ? { ...c, materias } : c;
 }
 
+/** Migra y completa una carrera venida de afuera (backup o nube). */
+export const normalizarCarrera = (c: Carrera): Carrera =>
+  aplicarNombresAnteriores(migrarCarrera(c));
+
 export type ImportPlanResult =
   | { status: "imported"; id: string }
   | { status: "replaced"; id: string }

@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// Cada usuario es dueño exclusivo de su rama. Sin sesión, nada.
+//
+//   usuarios/{uid}                → { alumno, updatedAt, version }
+//   usuarios/{uid}/carreras/{id}  → una carrera (plan + estados + cursadas)
+//   usuarios/{uid}/datos/historia → historia académica
+//   usuarios/{uid}/datos/oferta   → oferta del cuatrimestre
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /usuarios/{uid} {
+      allow read, write: if esDuenio(uid);
+
+      match /carreras/{id} {
+        allow read, write: if esDuenio(uid);
+      }
+
+      // La app escucha la colección entera (query): la lectura no puede depender
+      // del id del doc o Firestore rechaza la consulta. La restricción va en escritura.
+      match /datos/{doc} {
+        allow read: if esDuenio(uid);
+        allow write: if esDuenio(uid) && doc in ['historia', 'oferta'];
+      }
+    }
+
+    function esDuenio(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
