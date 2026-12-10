@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { Cursada, Materia, Turno } from "@/types";
 import { DIAS, TURNOS, EnCursoModal } from "@/components/materia/EnCursoModal";
+import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import {
   Table,
   TableBody,
@@ -107,7 +108,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
   const setFocusMateria = useAppStore((s) => s.setFocusMateria);
   const [editCursada, setEditCursada] = useState<Materia | null>(null);
   const [cuatriOpen, setCuatriOpen] = useState(false);
-  const [vista, setVista] = useState<"carrera" | "tecnico">("carrera");
+  const [vista, setVista] = useState<Vista>("carrera");
 
   // Ir al Plan de Estudios y resaltar la materia.
   const irAPlan = (codigo: string) => {
@@ -222,35 +223,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
       )}
 
       <div className="space-y-3">
-        {hayTecnico && (
-          <div
-            role="tablist"
-            aria-label="Métricas de"
-            className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm"
-          >
-            {(
-              [
-                ["carrera", "Carrera completa"],
-                ["tecnico", "Título intermedio"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={vista === id}
-                onClick={() => setVista(id)}
-                className={cn(
-                  "rounded-md px-3 py-1.5 font-medium transition-colors",
-                  vista === id
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
+        {hayTecnico && <VistaToggle value={vista} onChange={setVista} />}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCard
             title="Materias aprobadas"

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/EmptyState";
 import { StatusBadge } from "@/components/StatusBadge";
+import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import { cn } from "@/lib/utils";
 import { notaColorVar, estaAprobada, colorPromedio } from "@/lib/estado";
 import { useActiveCarrera } from "@/store/useAppStore";
@@ -29,18 +30,38 @@ function resumen(items: Logro[]) {
   return { count: items.length, prom };
 }
 
+/** Contenedor con altura animada (abre/cierra con grid-rows). */
+function Colapsable({ abierto, children }: { abierto: boolean; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "grid transition-all duration-300 ease-in-out",
+        abierto ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+      )}
+    >
+      <div className="overflow-hidden">{children}</div>
+    </div>
+  );
+}
+
 export function HistoriaAcademica() {
   const carrera = useActiveCarrera();
+  // Claves colapsadas: "2025" (año) o "2025|1er cuatrimestre" (cuatrimestre).
   const [colapsados, setColapsados] = useState<Set<string>>(new Set());
+  const [vista, setVista] = useState<Vista>("carrera");
 
-  const principalesTotal = (carrera?.materias ?? []).filter((m) => m.esPrincipal).length;
+  const hayTecnico = (carrera?.materias ?? []).some((m) => m.esPrincipal && m.tituloIntermedio);
+  const verTecnico = hayTecnico && vista === "tecnico";
+  const enVista = (m: { esPrincipal: boolean; tituloIntermedio?: boolean }) =>
+    m.esPrincipal && (!verTecnico || !!m.tituloIntermedio);
+
+  const principalesTotal = (carrera?.materias ?? []).filter(enVista).length;
 
   const logros = useMemo<Logro[]>(() => {
     return (carrera?.materias ?? [])
-      .filter((m) => m.esPrincipal && estaAprobada(m.estado))
+      .filter((m) => m.esPrincipal && (!verTecnico || m.tituloIntermedio) && estaAprobada(m.estado))
       .map((m) => ({ id: m.id, nombre: m.nombre, fecha: m.fecha ?? "", estado: m.estado, nota: m.nota }));
-  }, [carrera]);
-
+  }, [carrera, verTecnico]);
   const { porAnio, promedio, pct, calificaciones } = useMemo(() => {
     const map = new Map<string, Logro[]>();
     for (const l of logros) {
@@ -88,24 +109,31 @@ export function HistoriaAcademica() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-3 gap-4">
-        <StatCard
-          title="Materias aprobadas"
-          value={logros.length}
-          sub={`de ${principalesTotal} del plan`}
-          color="var(--aprobado)"
-        />
-        <StatCard
-          title="Promedio general"
-          value={promedio}
-          sub={`sobre ${calificaciones} calificaciones`}
-          color={calificaciones > 0 ? colorPromedio(parseFloat(promedio)) : undefined}
-        />
-        <StatCard title="Avance de carrera" value={`${pct}%`}>
-          <div className="mt-3">
-            <Progress value={pct} />
-          </div>
-        </StatCard>
+      <div className="space-y-3">
+        {hayTecnico && <VistaToggle value={vista} onChange={setVista} />}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <StatCard
+            title="Materias aprobadas"
+            value={logros.length}
+            sub={`de ${principalesTotal} ${verTecnico ? "del título intermedio" : "del plan"}`}
+            color="var(--aprobado)"
+          />
+          <StatCard
+            title={verTecnico ? "Promedio título intermedio" : "Promedio general"}
+            value={promedio}
+            sub={`sobre ${calificaciones} calificaciones`}
+            color={calificaciones > 0 ? colorPromedio(parseFloat(promedio)) : undefined}
+          />
+          <StatCard
+            title={verTecnico ? "Avance título intermedio" : "Avance de carrera"}
+            value={`${pct}%`}
+            className="col-span-2 sm:col-span-1"
+          >
+            <div className="mt-3">
+              <Progress value={pct} />
+            </div>
+          </StatCard>
+        </div>
       </div>
 
       {logros.length === 0 ? (
@@ -141,31 +169,60 @@ export function HistoriaAcademica() {
                   />
                 </button>
               </CardHeader>
-              <div
-                className={cn(
-                  "grid transition-all duration-300 ease-in-out",
-                  colapsado ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
-                )}
-              >
-                <div className="overflow-hidden">
+              <Colapsable abierto={!colapsado}>
                   <CardContent>
                     <div className="grid gap-6 lg:grid-cols-[1fr_240px]">
-                      {/* Timeline por cuatrimestre */}
-                      <div className="space-y-4">
+                      {/* Timeline por cuatrimestre (cada uno colapsable) */}
+                      <div className="space-y-2">
                         {[
                           { label: "2do cuatrimestre", data: c2 },
                           { label: "1er cuatrimestre", data: c1 },
                           { label: "Sin fecha", data: sinFecha },
                         ]
                           .filter((g) => g.data.length > 0)
-                          .map((g) => (
-                            <div key={g.label}>
-                              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                {g.label}
+                          .map((g) => {
+                            const clave = `${year}|${g.label}`;
+                            const cerrado = colapsados.has(clave);
+                            const r = resumen(g.data);
+                            return (
+                              <div key={g.label} className="rounded-lg border">
+                                <button
+                                  type="button"
+                                  onClick={() => toggle(clave)}
+                                  aria-expanded={!cerrado}
+                                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted/40"
+                                >
+                                  <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                      {g.label}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground">
+                                      {r.count} {r.count === 1 ? "materia" : "materias"}
+                                      {r.prom !== "—" && (
+                                        <>
+                                          {" · prom "}
+                                          <strong style={{ color: colorPromedio(parseFloat(r.prom)) }}>
+                                            {r.prom}
+                                          </strong>
+                                        </>
+                                      )}
+                                    </span>
+                                  </span>
+                                  <ChevronDown
+                                    className={cn(
+                                      "size-4 shrink-0 text-muted-foreground transition-transform duration-300",
+                                      cerrado && "-rotate-90",
+                                    )}
+                                  />
+                                </button>
+                                <Colapsable abierto={!cerrado}>
+                                  <div className="px-3 pt-2">
+                                    <Timeline items={g.data} />
+                                  </div>
+                                </Colapsable>
                               </div>
-                              <Timeline items={g.data} />
-                            </div>
-                          ))}
+                            );
+                          })}
                       </div>
 
                       {/* Métricas por año / cuatrimestre */}
@@ -180,8 +237,7 @@ export function HistoriaAcademica() {
                       </div>
                     </div>
                   </CardContent>
-                </div>
-              </div>
+              </Colapsable>
             </Card>
           );
         })
@@ -267,15 +323,17 @@ function StatCard({
   sub,
   color,
   children,
+  className,
 }: {
   title: string;
   value?: React.ReactNode;
   sub?: React.ReactNode;
   color?: string;
   children?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader className="pb-2">
         <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {title}
