@@ -150,6 +150,34 @@ function aplicarNombresAnteriores(c: Carrera): Carrera {
 export const normalizarCarrera = (c: Carrera): Carrera =>
   aplicarNombresAnteriores(migrarCarrera(c));
 
+/** Qué cambió al importar la historia (por código, sin repetir entre carreras). */
+export interface ResumenImportHistoria {
+  aprobadas: { nombre: string; nota: Materia["nota"] }[];
+  equivalencias: string[];
+  nuevasEnCurso: string[];
+  dejaronCurso: string[];
+}
+
+function resumirCambios(antes: Carrera[], despues: Carrera[]): ResumenImportHistoria {
+  const prev = new Map<string, Materia>();
+  for (const c of antes) for (const m of c.materias) if (m.codigo) prev.set(m.codigo, m);
+  const vistos = new Set<string>();
+  const r: ResumenImportHistoria = { aprobadas: [], equivalencias: [], nuevasEnCurso: [], dejaronCurso: [] };
+  for (const c of despues) {
+    for (const m of c.materias) {
+      if (!m.codigo || vistos.has(m.codigo)) continue;
+      const p = prev.get(m.codigo);
+      if (!p || p.estado === m.estado) continue;
+      vistos.add(m.codigo);
+      if (m.estado === "aprobado") r.aprobadas.push({ nombre: m.nombre, nota: m.nota });
+      else if (m.estado === "equivalencia") r.equivalencias.push(m.nombre);
+      else if (m.estado === "en_curso") r.nuevasEnCurso.push(m.nombre);
+      else if (p.estado === "en_curso") r.dejaronCurso.push(m.nombre);
+    }
+  }
+  return r;
+}
+
 export type ImportPlanResult =
   | { status: "imported"; id: string }
   | { status: "replaced"; id: string }
@@ -174,7 +202,7 @@ interface AppState {
   setFocusMateria: (codigo: string | null) => void;
   setAlumno: (alumno: Alumno | null) => void;
   importPlan: (result: PlanParseResult, replace?: boolean) => ImportPlanResult;
-  importHistoria: (entradas: EntradaHistoria[], alumno?: Alumno | null) => void;
+  importHistoria: (entradas: EntradaHistoria[], alumno?: Alumno | null) => ResumenImportHistoria;
   importOferta: (list: MateriaOferta[]) => void;
   setCarreraActiva: (id: string) => void;
   updateMateria: (carreraId: string, materiaId: string, patch: Partial<Materia>) => void;
@@ -283,6 +311,7 @@ export const useAppStore = create<AppState>()(
       },
 
       importHistoria: (entradas, alumno) => {
+        const antes = get().carreras;
         set((s) => ({
           historia: entradas,
           alumno: alumno ?? s.alumno,
@@ -292,6 +321,7 @@ export const useAppStore = create<AppState>()(
           }),
           updatedAt: new Date().toISOString(),
         }));
+        return resumirCambios(antes, get().carreras);
       },
 
       importOferta: (list) => set({ oferta: list, updatedAt: new Date().toISOString() }),

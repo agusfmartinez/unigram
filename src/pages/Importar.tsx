@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 import { parsePlanEstudios } from "@/lib/parsers/parsePlanEstudios";
 import { parseHistoriaAcademica } from "@/lib/parsers/parseHistoriaAcademica";
 import { parseOferta } from "@/lib/parsers/parseOferta";
-import { useAppStore, useHasData } from "@/store/useAppStore";
+import { useAppStore, useHasData, type ResumenImportHistoria } from "@/store/useAppStore";
 import { SEED_PLANES } from "@/data/seedCarrera";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { EstadoIcono } from "@/components/cuenta/CuentaBoton";
@@ -83,6 +83,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     setConfirmData(null);
   };
   const [aviso, setAviso] = useState<string | null>(null);
+  const [resumen, setResumen] = useState<ResumenImportHistoria | null>(null);
 
   // Agregar carrera: desplegable (planes precargados + importar XLS).
   const [agregando, setAgregando] = useState(false);
@@ -144,7 +145,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         onNavigate("dashboard");
       } else if (tipo === "historia") {
         const { entradas, alumno } = await parseHistoriaAcademica(file);
-        importHistoria(entradas, alumno);
+        setResumen(importHistoria(entradas, alumno));
       } else {
         importOferta(await parseOferta(file));
       }
@@ -430,6 +431,59 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         </DialogContent>
       </Dialog>
 
+      {/* Resumen de la importación de historia */}
+      <Dialog open={resumen != null} onOpenChange={(o) => !o && setResumen(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Historia académica importada</DialogTitle>
+            <DialogDescription>
+              {resumen && totalCambios(resumen) === 0
+                ? "No hubo cambios: tus materias ya estaban al día."
+                : "Estos son los cambios en tus materias:"}
+            </DialogDescription>
+          </DialogHeader>
+          {resumen && totalCambios(resumen) > 0 && (
+            <div className="max-h-[60vh] space-y-4 overflow-y-auto text-sm">
+              <GrupoResumen
+                titulo="Nuevas aprobadas"
+                color="text-aprobado"
+                items={resumen.aprobadas.map((a) => ({
+                  nombre: a.nombre,
+                  extra: a.nota != null ? String(a.nota) : undefined,
+                }))}
+              />
+              <GrupoResumen
+                titulo="Nuevas equivalencias"
+                color="text-warning"
+                items={resumen.equivalencias.map((nombre) => ({ nombre }))}
+              />
+              <GrupoResumen
+                titulo="Nuevas en curso"
+                color="text-en-curso"
+                items={resumen.nuevasEnCurso.map((nombre) => ({ nombre }))}
+              />
+              <GrupoResumen
+                titulo="Dejaron de estar en curso"
+                color="text-muted-foreground"
+                items={resumen.dejaronCurso.map((nombre) => ({ nombre }))}
+              />
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setResumen(null);
+                onNavigate("dashboard");
+              }}
+            >
+              Ir al dashboard
+            </Button>
+            <Button onClick={() => setResumen(null)}>Listo</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Diálogo de aviso */}
       <Dialog open={aviso != null} onOpenChange={(o) => !o && setAviso(null)}>
         <DialogContent className="sm:max-w-sm">
@@ -444,6 +498,40 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+const totalCambios = (r: ResumenImportHistoria) =>
+  r.aprobadas.length + r.equivalencias.length + r.nuevasEnCurso.length + r.dejaronCurso.length;
+
+function GrupoResumen({
+  titulo,
+  color,
+  items,
+}: {
+  titulo: string;
+  color: string;
+  items: { nombre: string; extra?: string }[];
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <div className={cn("mb-1.5 text-xs font-semibold uppercase tracking-wider", color)}>
+        {titulo} · {items.length}
+      </div>
+      <ul className="divide-y rounded-lg border">
+        {items.map((it) => (
+          <li key={it.nombre} className="flex items-center justify-between gap-3 px-3 py-2">
+            <span className="min-w-0 truncate">{it.nombre}</span>
+            {it.extra && (
+              <span className={cn("shrink-0 font-mono font-semibold tabular-nums", color)}>
+                {it.extra}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
