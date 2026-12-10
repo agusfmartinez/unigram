@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Award, Search, ChevronDown } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -258,7 +257,7 @@ export function Creditos() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <div className="relative order-1 w-full sm:order-none sm:max-w-60 sm:flex-1">
+        <div className="relative w-full sm:max-w-60 sm:flex-1">
           <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="pl-8"
@@ -267,20 +266,34 @@ export function Creditos() {
             onChange={(e) => setBusqueda(e.target.value)}
           />
         </div>
-        <Button
-          variant={soloAprobadas ? "default" : "outline"}
-          size="sm"
-          className="order-2 flex-1 sm:order-none sm:flex-none"
-          onClick={() => setSoloAprobadas((v) => !v)}
+        <div
+          role="tablist"
+          aria-label="Mostrar"
+          className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm"
         >
-          {soloAprobadas ? "Solo aprobadas" : "Todas"}
-        </Button>
-        <Badge
-          variant="outline"
-          className="order-3 bg-aprobado/15 text-aprobado border-aprobado/20 sm:order-none"
-        >
-          {fmt(obt.total)} créditos obtenidos
-        </Badge>
+          {(
+            [
+              [false, "Todas"],
+              [true, "Solo aprobadas"],
+            ] as const
+          ).map(([valor, label]) => (
+            <button
+              key={label}
+              type="button"
+              role="tab"
+              aria-selected={soloAprobadas === valor}
+              onClick={() => setSoloAprobadas(valor)}
+              className={cn(
+                "rounded-md px-3 py-1.5 font-medium whitespace-nowrap transition-colors",
+                soloAprobadas === valor
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {totalFiltrado === 0 ? (
