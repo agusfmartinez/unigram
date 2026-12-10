@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
-import { BookOpen, Clock, ChevronDown, X, Settings, ExternalLink } from "lucide-react";
+import { BookOpen, Clock, Settings, MapPin, Users, Plus } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DateInput } from "@/components/ui/date-input";
 import {
@@ -13,15 +12,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { Cursada, Materia, Turno } from "@/types";
+import { DIAS, TURNOS, EnCursoModal } from "@/components/materia/EnCursoModal";
 import {
   Table,
   TableBody,
@@ -31,7 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/EmptyState";
-import { notaColorVar, estaAprobada, redondearPromedio, colorPromedio } from "@/lib/estado";
+import { notaColorVar, estaAprobada, colorPromedio } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { GraduationCap } from "lucide-react";
 
@@ -108,12 +101,6 @@ function AvanceCard({ titulo, pct, gradient }: { titulo: string; pct: number; gr
   );
 }
 
-const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-const TURNOS: { id: Turno; label: string; horas: string }[] = [
-  { id: "manana", label: "Mañana", horas: "08–12 hs" },
-  { id: "tarde", label: "Tarde", horas: "14–18 hs" },
-  { id: "noche", label: "Noche", horas: "18–22 hs" },
-];
 export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) {
   const carrera = useActiveCarrera();
   const alumno = useAppStore((s) => s.alumno);
@@ -307,24 +294,12 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
               <Settings className="size-4" />
             </Button>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              {stats.enCurso.map((m) => (
-                <button key={m.id} onClick={() => setEditCursada(m)}>
-                  <Badge
-                    variant="outline"
-                    className="cursor-pointer bg-en-curso/15 text-en-curso border-en-curso/20 hover:bg-en-curso/25"
-                  >
-                    {m.nombre}
-                    {cursadas[m.id]?.comision ? ` · Com ${cursadas[m.id].comision}` : ""}
-                  </Badge>
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Clic en una materia para cargar comisión, días y turno.
-            </p>
-            <WeeklyGrid materias={stats.enCurso} cursadas={cursadas} />
+          <CardContent>
+            <SemanaCursada
+              materias={stats.enCurso}
+              cursadas={cursadas}
+              onAbrir={setEditCursada}
+            />
           </CardContent>
         </Card>
       )}
@@ -609,165 +584,139 @@ function ProximosEventos({
   );
 }
 
-// ─── Cuadrícula semanal de materias en curso ─────────────────────────────────
+// ─── Semana de cursada (materias en curso) ───────────────────────────────────
 
-function WeeklyGrid({
+const ORDEN_TURNO: Record<Turno, number> = { manana: 0, tarde: 1, noche: 2 };
+
+/**
+ * Agenda semanal de las materias en curso: una columna por día (en mobile,
+ * solo los días con clase). Cada clase abre el modal de la cursada. Las
+ * materias sin días/turno cargados aparecen abajo para completarlas.
+ */
+function SemanaCursada({
   materias,
   cursadas,
+  onAbrir,
 }: {
   materias: Materia[];
   cursadas: Record<string, Cursada>;
+  onAbrir: (m: Materia) => void;
 }) {
   const conHorario = materias
     .map((m) => ({ m, c: cursadas[m.id] }))
-    .filter((x) => x.c?.turno && x.c.dias && x.c.dias.length > 0);
-  if (conHorario.length === 0) {
-    return (
-      <div className="text-xs text-muted-foreground">
-        Todavía no cargaste días/turno de ninguna materia en curso.
-      </div>
+    .filter((x): x is { m: Materia; c: Cursada & { turno: Turno; dias: string[] } } =>
+      Boolean(x.c?.turno && x.c.dias && x.c.dias.length > 0),
     );
-  }
-  const enCelda = (dia: string, t: Turno) =>
-    conHorario.filter((x) => x.c.turno === t && x.c.dias!.includes(dia));
+  const sinHorario = materias.filter((m) => !conHorario.some((x) => x.m.id === m.id));
+  const hoy = DIAS_SEMANA[new Date().getDay()];
 
-  // Solo mostrar los turnos que tienen alguna materia en curso.
-  const turnosUsados = TURNOS.filter((t) => conHorario.some((x) => x.c.turno === t.id));
+  const clasesDe = (dia: string) =>
+    conHorario
+      .filter((x) => x.c.dias.includes(dia))
+      .sort((a, b) => ORDEN_TURNO[a.c.turno] - ORDEN_TURNO[b.c.turno]);
+
+  // Sábado solo si hay alguna clase ese día.
+  const dias = DIAS.filter((d) => d !== "Sábado" || clasesDe(d).length > 0);
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-xs">
-        <thead>
-          <tr>
-            <th className="w-24 border-b bg-muted/40 px-2 py-2 text-left text-muted-foreground">Turno</th>
-            {DIAS.map((d) => (
-              <th key={d} className="border-b bg-muted/40 px-2 py-2 text-center text-muted-foreground">
-                {d.slice(0, 3)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {turnosUsados.map((t) => (
-            <tr key={t.id}>
-              <td className="border-b bg-muted/20 px-2 py-2 align-top">
-                <div className="font-semibold">{t.label}</div>
-                <div className="text-[10px] text-muted-foreground">{t.horas}</div>
-              </td>
-              {DIAS.map((d) => (
-                <td key={d} className="min-w-24 border-b p-1 align-top">
-                  {enCelda(d, t.id).map(({ m, c }) => (
-                    <div
-                      key={m.id}
-                      className="mb-1 rounded border-l-2 border-en-curso bg-en-curso/10 px-1.5 py-1 leading-tight"
-                    >
-                      <div className="font-medium text-en-curso">{m.nombre}</div>
-                      {(c.comision || c.aula) && (
-                        <div className="text-[10px] text-muted-foreground">
-                          {c.comision && <>Com {c.comision}</>}
-                          {c.comision && c.aula && " · "}
-                          {c.aula && <>Aula {c.aula}</>}
+    <div className="space-y-4">
+      {conHorario.length > 0 && (
+        <div
+          className={cn(
+            "grid gap-2 sm:grid-cols-3",
+            dias.length === 6 ? "lg:grid-cols-6" : "lg:grid-cols-5",
+          )}
+        >
+          {dias.map((d) => {
+            const clases = clasesDe(d);
+            const esHoy = d === hoy;
+            return (
+              <div
+                key={d}
+                className={cn(
+                  "flex flex-col gap-1.5 rounded-xl border p-2",
+                  esHoy ? "border-en-curso/40 bg-en-curso/5" : "bg-muted/20",
+                  clases.length === 0 && "hidden sm:flex",
+                )}
+              >
+                <div className="flex items-center justify-between px-1 pt-0.5 pb-1">
+                  <span
+                    className={cn(
+                      "text-xs font-semibold uppercase tracking-wider",
+                      esHoy ? "text-en-curso" : "text-muted-foreground",
+                    )}
+                  >
+                    {d}
+                  </span>
+                  {esHoy && (
+                    <span className="rounded-full bg-en-curso px-1.5 py-px text-[10px] font-semibold text-background">
+                      Hoy
+                    </span>
+                  )}
+                </div>
+                {clases.length === 0 ? (
+                  <div className="px-1 pb-1 text-xs text-muted-foreground/70">Sin clases</div>
+                ) : (
+                  clases.map(({ m, c }) => {
+                    const t = TURNOS.find((x) => x.id === c.turno)!;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => onAbrir(m)}
+                        className="group w-full rounded-lg bg-card p-2.5 text-left shadow-xs ring-1 ring-border transition hover:ring-en-curso/50 focus-visible:ring-2 focus-visible:ring-en-curso focus-visible:outline-none"
+                      >
+                        <div className="text-[11px] font-medium text-en-curso">
+                          {t.label} · {t.horas}
                         </div>
-                      )}
-                    </div>
-                  ))}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function AddChip({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-primary"
-    >
-      {label}
-    </button>
-  );
-}
-
-function Acordeon({
-  titulo,
-  open,
-  onToggle,
-  children,
-}: {
-  titulo: string;
-  open: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-lg border">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium"
-      >
-        {titulo}
-        <ChevronDown className={cn("size-4 transition-transform", !open && "-rotate-90")} />
-      </button>
-      <div
-        className={cn(
-          "grid transition-all duration-300 ease-in-out",
-          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-        )}
-      >
-        <div className="overflow-hidden">
-          <div className="space-y-4 px-3 pb-3">{children}</div>
+                        <div className="mt-0.5 line-clamp-2 text-sm leading-snug font-medium group-hover:text-en-curso">
+                          {m.nombre}
+                        </div>
+                        {(c.comision || c.aula) && (
+                          <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                            {c.comision && (
+                              <span className="inline-flex items-center gap-1">
+                                <Users className="size-3" /> Com {c.comision}
+                              </span>
+                            )}
+                            {c.aula && (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="size-3" /> {c.aula}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            );
+          })}
         </div>
-      </div>
-    </div>
-  );
-}
+      )}
 
-/** Fila nota + fecha (parcial/recuperatorio/final), con opción de quitar. */
-function ExamRow({
-  label,
-  nota,
-  setNota,
-  fecha,
-  setFecha,
-  onRemove,
-}: {
-  label: string;
-  nota: string;
-  setNota: (v: string) => void;
-  fecha: string;
-  setFecha: (v: string) => void;
-  onRemove?: () => void;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <Label>{label}</Label>
-        {onRemove && (
-          <button
-            type="button"
-            onClick={onRemove}
-            title="Quitar"
-            className="rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-destructive"
-          >
-            <X className="size-3.5" />
-          </button>
-        )}
-      </div>
-      <div className="flex gap-2">
-        <Input
-          className="flex-1"
-          value={nota}
-          onChange={(e) => setNota(e.target.value)}
-          placeholder="nota / resultado"
-        />
-        <DateInput className="w-40" value={fecha} onChange={setFecha} />
-      </div>
+      {sinHorario.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            {conHorario.length === 0
+              ? "Cargá días y turno de tus materias para armar la semana:"
+              : "Sin horario cargado:"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {sinHorario.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onAbrir(m)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-dashed px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-en-curso hover:text-en-curso"
+              >
+                <Plus className="size-3.5" /> {m.nombre}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -820,262 +769,3 @@ function CuatrimestreModal({
   );
 }
 
-// ─── Modal de cursada (comisión / días / turno) ──────────────────────────────
-
-function EnCursoModal({
-  materia,
-  carreraId,
-  cursada,
-  onClose,
-}: {
-  materia: Materia | null;
-  carreraId: string;
-  cursada: Cursada | undefined;
-  onClose: () => void;
-}) {
-  const updateCursada = useAppStore((s) => s.updateCursada);
-  const [comision, setComision] = useState("");
-  const [dias, setDias] = useState<string[]>([]);
-  const [turno, setTurno] = useState<Turno | undefined>(undefined);
-  const [aula, setAula] = useState("");
-  const [profesores, setProfesores] = useState("");
-  const [link, setLink] = useState("");
-  const [parcial1, setParcial1] = useState("");
-  const [parcial2, setParcial2] = useState("");
-  const [recuperatorio1, setRecuperatorio1] = useState("");
-  const [recuperatorio2, setRecuperatorio2] = useState("");
-  const [final, setFinal] = useState("");
-  const [fechaParcial1, setFechaParcial1] = useState("");
-  const [fechaParcial2, setFechaParcial2] = useState("");
-  const [fechaRec1, setFechaRec1] = useState("");
-  const [fechaRec2, setFechaRec2] = useState("");
-  const [fechaExamen, setFechaExamen] = useState("");
-  // Campos opcionales visibles (recuperatorios / final): ocultos salvo que tengan valor.
-  const [showRec1, setShowRec1] = useState(false);
-  const [showRec2, setShowRec2] = useState(false);
-  const [showFinal, setShowFinal] = useState(false);
-  // Acordeón: solo una sección abierta a la vez.
-  const [seccion, setSeccion] = useState<"info" | "examenes">("info");
-  const [lastId, setLastId] = useState<string | null>(null);
-
-  if (materia && materia.id !== lastId) {
-    setLastId(materia.id);
-    setSeccion("info");
-    setComision(cursada?.comision ?? "");
-    setDias(cursada?.dias ?? []);
-    setTurno(cursada?.turno);
-    setAula(cursada?.aula ?? "");
-    setProfesores(cursada?.profesores ?? "");
-    setLink(cursada?.link ?? "");
-    setParcial1(cursada?.parcial1 ?? "");
-    setParcial2(cursada?.parcial2 ?? "");
-    setRecuperatorio1(cursada?.recuperatorio1 ?? "");
-    setRecuperatorio2(cursada?.recuperatorio2 ?? "");
-    setFinal(cursada?.final ?? "");
-    setFechaParcial1(cursada?.fechaParcial1 ?? "");
-    setFechaParcial2(cursada?.fechaParcial2 ?? "");
-    setFechaRec1(cursada?.fechaRecuperatorio1 ?? "");
-    setFechaRec2(cursada?.fechaRecuperatorio2 ?? "");
-    setFechaExamen(cursada?.fechaExamen ?? "");
-    setShowRec1(!!cursada?.recuperatorio1 || !!cursada?.fechaRecuperatorio1);
-    setShowRec2(!!cursada?.recuperatorio2 || !!cursada?.fechaRecuperatorio2);
-    setShowFinal(!!cursada?.final || !!cursada?.fechaExamen);
-  }
-
-  const quitarRec1 = () => {
-    setShowRec1(false);
-    setRecuperatorio1("");
-    setFechaRec1("");
-  };
-  const quitarRec2 = () => {
-    setShowRec2(false);
-    setRecuperatorio2("");
-    setFechaRec2("");
-  };
-  const quitarFinal = () => {
-    setShowFinal(false);
-    setFinal("");
-    setFechaExamen("");
-  };
-
-  // Promedio de los dos parciales (redondeado: ≥.5 sube, ≤.4 baja).
-  const promedio = (() => {
-    const nums = [parcial1, parcial2]
-      .map((x) => parseFloat(x.replace(",", ".")))
-      .filter((n) => !Number.isNaN(n));
-    if (nums.length === 0) return null;
-    return redondearPromedio(nums.reduce((a, b) => a + b, 0) / nums.length);
-  })();
-
-  const toggleDia = (d: string) =>
-    setDias((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
-
-  const save = () => {
-    if (!materia) return;
-    updateCursada(carreraId, materia.id, {
-      comision: comision.trim() || undefined,
-      dias: dias.length ? dias : undefined,
-      turno,
-      aula: aula.trim() || undefined,
-      profesores: profesores.trim() || undefined,
-      link: link.trim() || undefined,
-      parcial1: parcial1.trim() || undefined,
-      parcial2: parcial2.trim() || undefined,
-      recuperatorio1: recuperatorio1.trim() || undefined,
-      recuperatorio2: recuperatorio2.trim() || undefined,
-      final: final.trim() || undefined,
-      fechaParcial1: fechaParcial1.trim() || undefined,
-      fechaParcial2: fechaParcial2.trim() || undefined,
-      fechaRecuperatorio1: fechaRec1.trim() || undefined,
-      fechaRecuperatorio2: fechaRec2.trim() || undefined,
-      fechaExamen: fechaExamen.trim() || undefined,
-    });
-    onClose();
-  };
-
-  return (
-    <Dialog open={!!materia} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="break-words pr-6">{materia?.nombre}</DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-2">
-          {/* Acordeón 1: info de la materia */}
-          <Acordeon
-            titulo="Información de la materia"
-            open={seccion === "info"}
-            onToggle={() => setSeccion("info")}
-          >
-            <div className="flex gap-3">
-              <div className="flex-1 space-y-2">
-                <Label>Comisión</Label>
-                <Input value={comision} onChange={(e) => setComision(e.target.value)} placeholder="ej: 1" />
-              </div>
-              <div className="flex-1 space-y-2">
-                <Label>Aula</Label>
-                <Input value={aula} onChange={(e) => setAula(e.target.value)} placeholder="ej: 12" />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Profesores</Label>
-              <Input
-                value={profesores}
-                onChange={(e) => setProfesores(e.target.value)}
-                placeholder="Nombres, separados por coma"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Link</Label>
-              <div className="flex gap-2">
-                <Input
-                  className="flex-1"
-                  value={link}
-                  onChange={(e) => setLink(e.target.value)}
-                  placeholder="Meet, Zoom, campus…"
-                />
-                <Button
-                  variant="outline"
-                  size="icon"
-                  disabled={!link.trim()}
-                  title="Abrir link"
-                  onClick={() => {
-                    const url = link.trim();
-                    if (url) window.open(/^https?:\/\//i.test(url) ? url : `https://${url}`, "_blank", "noopener");
-                  }}
-                >
-                  <ExternalLink className="size-4" />
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Días</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {DIAS.map((d) => {
-                  const on = dias.includes(d);
-                  return (
-                    <button
-                      key={d}
-                      onClick={() => toggleDia(d)}
-                      className={cn(
-                        "rounded-md border px-2 py-1 text-xs transition-colors",
-                        on
-                          ? "border-en-curso bg-en-curso/15 text-en-curso"
-                          : "border-border text-muted-foreground hover:bg-accent",
-                      )}
-                    >
-                      {d.slice(0, 3)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Turno</Label>
-              <Select value={turno ?? ""} onValueChange={(v) => setTurno(v as Turno)}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Elegí turno" />
-                </SelectTrigger>
-                <SelectContent>
-                  {TURNOS.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.label} ({t.horas})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </Acordeon>
-
-          {/* Acordeón 2: exámenes */}
-          <Acordeon
-            titulo="Exámenes"
-            open={seccion === "examenes"}
-            onToggle={() => setSeccion("examenes")}
-          >
-            <ExamRow label="Parcial 1" nota={parcial1} setNota={setParcial1} fecha={fechaParcial1} setFecha={setFechaParcial1} />
-            <ExamRow label="Parcial 2" nota={parcial2} setNota={setParcial2} fecha={fechaParcial2} setFecha={setFechaParcial2} />
-
-            {promedio !== null && (
-              <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-                <span className="text-muted-foreground">Promedio de parciales</span>
-                <span className="font-bold" style={{ color: colorPromedio(promedio) }}>
-                  {promedio}
-                </span>
-              </div>
-            )}
-
-            {showRec1 && (
-              <ExamRow label="Recuperatorio 1" nota={recuperatorio1} setNota={setRecuperatorio1} fecha={fechaRec1} setFecha={setFechaRec1} onRemove={quitarRec1} />
-            )}
-            {showRec2 && (
-              <ExamRow label="Recuperatorio 2" nota={recuperatorio2} setNota={setRecuperatorio2} fecha={fechaRec2} setFecha={setFechaRec2} onRemove={quitarRec2} />
-            )}
-            {showFinal && (
-              <ExamRow label="Final" nota={final} setNota={setFinal} fecha={fechaExamen} setFecha={setFechaExamen} onRemove={quitarFinal} />
-            )}
-
-            {(!showRec1 || !showRec2 || !showFinal) && (
-              <div className="flex flex-wrap gap-1.5">
-                {!showRec1 && <AddChip label="+ Recuperatorio 1" onClick={() => setShowRec1(true)} />}
-                {!showRec2 && <AddChip label="+ Recuperatorio 2" onClick={() => setShowRec2(true)} />}
-                {!showFinal && <AddChip label="+ Final" onClick={() => setShowFinal(true)} />}
-              </div>
-            )}
-          </Acordeon>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={save}>Guardar</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
