@@ -10,7 +10,8 @@ import type {
   PlanParseResult,
 } from "@/types";
 import { seedCorrelatividades } from "@/lib/correlatividades";
-import { SEED_CARRERA, SEED_PLANES } from "@/data/seedCarrera";
+import { SEED_CARRERA } from "@/data/seedCarrera";
+import { canonCorrelativas, planCatalogo, plantilla } from "@/lib/plantillas";
 import { categoriaAcaDe } from "@/lib/creditos";
 import { estaAprobada } from "@/lib/estado";
 
@@ -26,7 +27,7 @@ function slugify(s: string): string {
     .slice(0, 60);
 }
 
-function carreraId(nombre: string, version: string): string {
+export function carreraId(nombre: string, version: string): string {
   return slugify(`${nombre}-${version}`) || slugify(nombre) || "carrera";
 }
 
@@ -135,7 +136,7 @@ function migrarCarrera(c: Carrera): Carrera {
  * están vacías: nunca pisa un valor cargado por el usuario. Idempotente.
  */
 function aplicarNombresAnteriores(c: Carrera): Carrera {
-  const plan = SEED_PLANES.find((p) => p.id === c.id);
+  const plan = plantilla(c.id);
   if (!plan) return c;
   const mapa = new Map(
     plan.materias.filter((m) => m.nombreAnterior).map((m) => [m.codigo, m.nombreAnterior!]),
@@ -158,7 +159,7 @@ function aplicarNombresAnteriores(c: Carrera): Carrera {
  * Nunca quita ni modifica materias existentes. Idempotente.
  */
 function completarDesdePlantilla(c: Carrera, historia: EntradaHistoria[]): Carrera {
-  const plan = SEED_PLANES.find((p) => p.id === c.id);
+  const plan = plantilla(c.id);
   let out = c;
   if (plan) {
     const codigos = new Set(c.materias.map((m) => m.codigo));
@@ -189,11 +190,25 @@ function completarCategoriasAca(c: Carrera, plan?: Carrera): Carrera {
   return changed ? { ...c, materias } : c;
 }
 
-/** Migra y completa una carrera venida de afuera (backup o nube). */
+/**
+ * Si el plan está en el catálogo compartido, sus correlatividades mandan: las
+ * mantiene el admin y reemplazan las locales.
+ */
+function correlativasDelCatalogo(c: Carrera): Carrera {
+  const plan = planCatalogo(c.id);
+  if (!plan) return c;
+  if (canonCorrelativas(plan.correlatividades) === canonCorrelativas(c.correlatividades ?? {}))
+    return c;
+  return { ...c, correlatividades: plan.correlatividades };
+}
+
+/** Migra y completa una carrera venida de afuera (backup, nube o catálogo). */
 export const normalizarCarrera = (c: Carrera, historia: EntradaHistoria[] = []): Carrera =>
-  aprobarAcaDesdeHistoria(
-    completarDesdePlantilla(aplicarNombresAnteriores(migrarCarrera(c)), historia),
-    historia,
+  correlativasDelCatalogo(
+    aprobarAcaDesdeHistoria(
+      completarDesdePlantilla(aplicarNombresAnteriores(migrarCarrera(c)), historia),
+      historia,
+    ),
   );
 
 /**
@@ -273,6 +288,8 @@ interface AppState {
   updateCursada: (carreraId: string, materiaId: string, patch: Partial<Cursada>) => void;
   updateCuatrimestre: (carreraId: string, inicio?: string, fin?: string) => void;
   updateCorrelatividades: (carreraId: string, map: Record<string, string[]>) => void;
+  /** Aplica el catálogo de planes (recién cargado) a las carreras del usuario. */
+  aplicarCatalogo: () => void;
   removeCarrera: (id: string) => void;
   clearAll: () => void;
   exportBackup: () => string;
@@ -354,9 +371,10 @@ export const useAppStore = create<AppState>()(
         const nueva: Carrera = {
           ...base,
           id,
-          correlatividades: existe
-            ? existe.correlatividades
-            : seedCorrelatividades(base.nombre, base.codigo),
+          correlatividades:
+            planCatalogo(id)?.correlatividades ??
+            existe?.correlatividades ??
+            seedCorrelatividades(base.nombre, base.codigo),
           cursadas: prunearCursadas(materias, existe?.cursadas ?? {}),
           importadaEn: new Date().toISOString(),
           materias,
@@ -442,6 +460,13 @@ export const useAppStore = create<AppState>()(
           ),
           updatedAt: new Date().toISOString(),
         })),
+
+      aplicarCatalogo: () => {
+        const { carreras, historia } = get();
+        const nuevas = carreras.map((c) => normalizarCarrera(c, historia));
+        // Igual que la plantilla: no es un cambio del usuario, no toca updatedAt.
+        if (nuevas.some((c, i) => c !== carreras[i])) set({ carreras: nuevas });
+      },
 
       removeCarrera: (id) =>
         set((s) => {

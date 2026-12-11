@@ -4,9 +4,11 @@ import { ThemeProvider } from "@/components/theme-provider";
 import App from "@/App";
 import { registerSW } from "virtual:pwa-register";
 import { iniciarCuenta } from "@/store/useCuenta";
+import { recargarCatalogo } from "@/store/useCatalogo";
 import "@/index.css";
 
 iniciarCuenta();
+recargarCatalogo();
 
 // Service worker (PWA). autoUpdate: cuando hay versión nueva se activa y la
 // página se recarga sola. Se busca update al volver a la app y cada hora.

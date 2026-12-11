@@ -19,10 +19,8 @@
 // - Primer login en un dispositivo con datos distintos a la nube → el usuario
 //   elige qué conservar (nunca se pisa en silencio).
 
-import { initializeApp } from "firebase/app";
 import {
   GoogleAuthProvider,
-  getAuth,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -31,33 +29,16 @@ import {
 import {
   collection,
   doc,
-  initializeFirestore,
+  getDoc,
   onSnapshot,
-  persistentLocalCache,
-  persistentMultipleTabManager,
   waitForPendingWrites,
   writeBatch,
   type Unsubscribe,
 } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
 import { normalizarCarrera, useAppStore } from "@/store/useAppStore";
 import { useCuenta, type ResumenDatos } from "@/store/useCuenta";
 import type { Alumno, Carrera, EntradaHistoria, MateriaOferta } from "@/types";
-
-const app = initializeApp({
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-});
-const auth = getAuth(app);
-// Caché persistente: anda sin señal y encola escrituras hasta que vuelve la
-// conexión. `ignoreUndefinedProperties`: los campos opcionales vacíos no se guardan.
-const db = initializeFirestore(app, {
-  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-  ignoreUndefinedProperties: true,
-});
 
 const DEBOUNCE_MS = 800;
 const VERSION = 1;
@@ -495,11 +476,31 @@ export function iniciar(): void {
     if (u) {
       useCuenta.setState({ usuario: mapUsuario(u), listo: true });
       if (sesion?.uid !== u.uid) arrancarSync(u.uid);
+      comprobarAdmin(u.uid);
     } else {
       pararSync();
-      useCuenta.setState({ usuario: null, listo: true, estado: "desconectado", conflicto: null });
+      useCuenta.setState({
+        usuario: null,
+        listo: true,
+        estado: "desconectado",
+        conflicto: null,
+        esAdmin: false,
+      });
     }
   });
+}
+
+/**
+ * Rol admin: existe el doc `admins/{uid}`. Se crea a mano desde la consola de
+ * Firebase; las reglas impiden escribirlo desde la app. Ante cualquier error
+ * (sin conexión, reglas viejas) se asume usuario común.
+ */
+function comprobarAdmin(uid: string) {
+  getDoc(doc(db, "admins", uid))
+    .then((d) => {
+      if (useCuenta.getState().usuario?.uid === uid) useCuenta.setState({ esAdmin: d.exists() });
+    })
+    .catch(() => useCuenta.setState({ esAdmin: false }));
 }
 
 function mensajeError(codigo: string): string {

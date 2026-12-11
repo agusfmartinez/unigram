@@ -46,6 +46,8 @@ interface CuentaState {
   estado: EstadoSync;
   error: string | null;
   conflicto: Conflicto | null;
+  /** Rol admin (doc `admins/{uid}` en Firestore): edita el catálogo de planes. */
+  esAdmin: boolean;
 }
 
 export const useCuenta = create<CuentaState>()(() => ({
@@ -54,6 +56,7 @@ export const useCuenta = create<CuentaState>()(() => ({
   estado: "desconectado",
   error: null,
   conflicto: null,
+  esAdmin: false,
 }));
 
 const nube = () => import("@/lib/nube");

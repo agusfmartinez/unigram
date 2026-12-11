@@ -14,6 +14,8 @@ import { Correlatividades } from "@/pages/Correlatividades";
 import { Calendario } from "@/pages/Calendario";
 import { Oferta } from "@/pages/Oferta";
 import { Importar } from "@/pages/Importar";
+import { Admin } from "@/pages/Admin";
+import { useCuenta } from "@/store/useCuenta";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { ConflictoSync } from "@/components/cuenta/ConflictoSync";
 import { useActiveCarrera, useHasData } from "@/store/useAppStore";
@@ -21,6 +23,7 @@ import { useActiveCarrera, useHasData } from "@/store/useAppStore";
 export default function App() {
   const hasData = useHasData();
   const carreraActiva = useActiveCarrera();
+  const esAdmin = useCuenta((s) => s.esAdmin);
   const [page, setPage] = useState<PageId>("importar");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -64,6 +67,8 @@ export default function App() {
         return import.meta.env.DEV ? <Oferta /> : <Dashboard />;
       case "importar":
         return <Importar onNavigate={navigate} />;
+      case "admin":
+        return esAdmin ? <Admin /> : <Dashboard onNavigate={navigate} />;
     }
   };
 

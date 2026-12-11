@@ -110,3 +110,20 @@ export interface PlanParseResult {
   carrera: Omit<Carrera, "id" | "correlatividades" | "cursadas" | "importadaEn">;
   alumno: Alumno | null;
 }
+
+/**
+ * Plan de estudios del catálogo compartido (Firestore `planes/{id}`). Lo carga
+ * y edita un admin; lo leen todos. Sin datos del alumno: las materias van en
+ * estado "pendiente", sin nota ni fecha.
+ */
+export interface PlanCatalogo {
+  id: string; // mismo slug que Carrera.id: así se cruza con las carreras del usuario
+  nombre: string;
+  codigo: string;
+  version: string;
+  universidad: string;
+  facultad: string;
+  materias: Materia[];
+  correlatividades: Record<string, string[]>;
+  actualizadoEn: string; // ISO
+}

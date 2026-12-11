@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CalendarRange,
   Award,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -17,13 +18,16 @@ export type PageId =
   | "correlatividades"
   | "calendario"
   | "oferta"
-  | "importar";
+  | "importar"
+  | "admin";
 
 export interface NavItem {
   id: PageId;
   label: string;
   icon: LucideIcon;
-  section: "carrera" | "herramientas";
+  section: "carrera" | "herramientas" | "admin";
+  /** Solo visible para usuarios con rol admin. */
+  soloAdmin?: boolean;
 }
 
 export const NAV: NavItem[] = [
@@ -37,6 +41,7 @@ export const NAV: NavItem[] = [
   ...(import.meta.env.DEV
     ? [{ id: "oferta", label: "Oferta de Materias", icon: CalendarDays, section: "herramientas" } as NavItem]
     : []),
+  { id: "admin", label: "Catálogo de planes", icon: ShieldCheck, section: "admin", soloAdmin: true },
 ];
 
 export const PAGE_META: Record<PageId, { title: string; sub: string }> = {
@@ -47,5 +52,6 @@ export const PAGE_META: Record<PageId, { title: string; sub: string }> = {
   correlatividades: { title: "Correlatividades", sub: "Mapa de dependencias entre materias" },
   calendario: { title: "Calendario", sub: "Exámenes y días de cursada" },
   oferta: { title: "Oferta de Materias", sub: "Materias disponibles este cuatrimestre" },
+  admin: { title: "Administración", sub: "Catálogo de planes de estudio compartido" },
   importar: { title: "Mis datos", sub: "Tu perfil, cuenta y archivos del SIU Guaraní" },
 };

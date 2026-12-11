@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { NAV, type PageId } from "./nav";
 import { CarreraSelector } from "./CarreraSelector";
 import { PerfilBoton, SalirBoton } from "@/components/cuenta/CuentaBoton";
+import { useCuenta } from "@/store/useCuenta";
 
 interface SidebarProps {
   page: PageId;
@@ -14,10 +15,13 @@ interface SidebarProps {
 const SECTION_LABEL: Record<string, string> = {
   carrera: "Carrera",
   herramientas: "Herramientas",
+  admin: "Administración",
 };
 
 export function Sidebar({ page, onNavigate, collapsed = false, onToggleCollapse }: SidebarProps) {
-  const sections = [...new Set(NAV.map((n) => n.section))];
+  const esAdmin = useCuenta((s) => s.esAdmin);
+  const items = NAV.filter((n) => !n.soloAdmin || esAdmin);
+  const sections = [...new Set(items.map((n) => n.section))];
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -65,7 +69,7 @@ export function Sidebar({ page, onNavigate, collapsed = false, onToggleCollapse 
                 {SECTION_LABEL[sec]}
               </div>
             )}
-            {NAV.filter((n) => n.section === sec).map((item) => {
+            {items.filter((n) => n.section === sec).map((item) => {
               const Icon = item.icon;
               const active = page === item.id;
               return (

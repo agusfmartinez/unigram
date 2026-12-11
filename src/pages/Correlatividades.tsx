@@ -25,6 +25,8 @@ import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import { cn } from "@/lib/utils";
 import { estadoMeta, estaAprobada } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
+import { useCuenta } from "@/store/useCuenta";
+import { guardarCorrelativasCatalogo, useEnCatalogo } from "@/store/useCatalogo";
 import type { Materia } from "@/types";
 
 interface Node extends Materia {
@@ -68,6 +70,7 @@ function wrapLabel(text: string, maxChars = 20, maxLines = 2): string[] {
 
 export function Correlatividades() {
   const carrera = useActiveCarrera();
+  const { puedeEditar } = usePermisoCorrelativas();
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>("carrera");
@@ -260,10 +263,12 @@ export function Correlatividades() {
             <CorrelativasEditor
               principales={principales}
               fixedTarget={selectedNode}
-              label="Editar materia"
+              label={puedeEditar ? "Editar materia" : "Ver correlativas"}
             />
           )}
-          <CorrelativasEditor principales={principales} label="Editar correlativas" />
+          {puedeEditar && (
+            <CorrelativasEditor principales={principales} label="Editar correlativas" />
+          )}
         </div>
       </div>
 
@@ -582,6 +587,17 @@ function Segmentado<T extends string | boolean>({
 
 // ─── Editor de correlativas ──────────────────────────────────────────────────
 
+/**
+ * Las correlativas de un plan del catálogo solo las edita un admin (y se
+ * publican para todos). Las de un plan propio, fuera del catálogo, el usuario.
+ */
+function usePermisoCorrelativas() {
+  const carrera = useActiveCarrera();
+  const enCatalogo = useEnCatalogo(carrera?.id);
+  const esAdmin = useCuenta((s) => s.esAdmin);
+  return { enCatalogo, puedeEditar: !enCatalogo || esAdmin };
+}
+
 function CorrelativasEditor({
   principales,
   fixedTarget,
@@ -599,6 +615,9 @@ function CorrelativasEditor({
 }) {
   const carrera = useActiveCarrera();
   const updateCorrelatividades = useAppStore((s) => s.updateCorrelatividades);
+  const { enCatalogo, puedeEditar } = usePermisoCorrelativas();
+  const [guardando, setGuardando] = useState(false);
+  const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
   const [internalOpen, setInternalOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [targetPickerOpen, setTargetPickerOpen] = useState(false);
@@ -626,6 +645,7 @@ function CorrelativasEditor({
     if (!open) {
       setTarget("");
       setDraft([]);
+      setErrorGuardar(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, fixedTarget]);
@@ -638,9 +658,23 @@ function CorrelativasEditor({
     );
   };
 
-  const save = () => {
-    if (!carrera || !target) return;
-    updateCorrelatividades(carrera.id, { ...correlatividades, [target]: draft });
+  const save = async () => {
+    if (!carrera || !target || !puedeEditar) return;
+    const map = { ...correlatividades, [target]: draft };
+    // Plan del catálogo (solo admin llega acá): se publica para todos.
+    if (enCatalogo) {
+      setGuardando(true);
+      setErrorGuardar(null);
+      try {
+        await guardarCorrelativasCatalogo(carrera.id, map);
+      } catch (e) {
+        setErrorGuardar("No se pudo guardar en el catálogo: " + (e as Error).message);
+        return;
+      } finally {
+        setGuardando(false);
+      }
+    }
+    updateCorrelatividades(carrera.id, map);
     setOpen(false);
     setTarget("");
     setDraft([]);
@@ -661,9 +695,12 @@ function CorrelativasEditor({
             {fixedTarget ? targetMateria?.nombre ?? "Editar materia" : "Editar correlativas"}
           </DialogTitle>
           <DialogDescription>
-            {fixedTarget
-              ? "Marcá las materias que necesita como requisito previo."
-              : "Elegí una materia y marcá las que necesita como requisito previo."}
+            {!puedeEditar
+              ? "Correlativas del plan. Las mantiene el administrador del catálogo."
+              : fixedTarget
+                ? "Marcá las materias que necesita como requisito previo."
+                : "Elegí una materia y marcá las que necesita como requisito previo."}
+            {puedeEditar && enCatalogo && " Los cambios se publican para todos los usuarios de este plan."}
           </DialogDescription>
         </DialogHeader>
 
@@ -715,7 +752,22 @@ function CorrelativasEditor({
             </Popover>
           )}
 
-          {target && (
+          {target && !puedeEditar && (
+            draft.length > 0 ? (
+              <ul className="space-y-1 text-sm">
+                {draft.map((c) => (
+                  <li key={c} className="flex justify-between gap-3">
+                    <span className="truncate">{principales.find((x) => x.codigo === c)?.nombre ?? c}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{c}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">No tiene correlativas.</p>
+            )
+          )}
+
+          {target && puedeEditar && (
             <div className="space-y-2">
               <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
                 <PopoverTrigger asChild>
@@ -779,13 +831,17 @@ function CorrelativasEditor({
           )}
         </div>
 
+        {errorGuardar && <p className="text-sm text-destructive">{errorGuardar}</p>}
+
         <DialogFooter>
           <Button variant="outline" onClick={() => handleOpenChange(false)}>
-            Cancelar
+            {puedeEditar ? "Cancelar" : "Cerrar"}
           </Button>
-          <Button onClick={save} disabled={!target}>
-            Guardar
-          </Button>
+          {puedeEditar && (
+            <Button onClick={save} disabled={!target || guardando}>
+              {guardando ? "Guardando…" : "Guardar"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -36,7 +36,8 @@ import { parsePlanEstudios } from "@/lib/parsers/parsePlanEstudios";
 import { parseHistoriaAcademica } from "@/lib/parsers/parseHistoriaAcademica";
 import { parseOferta } from "@/lib/parsers/parseOferta";
 import { useAppStore, useHasData, type ResumenImportHistoria } from "@/store/useAppStore";
-import { SEED_PLANES } from "@/data/seedCarrera";
+import { plantillas } from "@/lib/plantillas";
+import { useCatalogo } from "@/store/useCatalogo";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { EstadoIcono } from "@/components/cuenta/CuentaBoton";
 import { entrar, hayFirebase, salir, useCuenta } from "@/store/useCuenta";
@@ -88,7 +89,10 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   // Agregar carrera: desplegable (planes precargados + importar XLS).
   const [agregando, setAgregando] = useState(false);
   const [showPlanImport, setShowPlanImport] = useState(false);
-  const planesDisponibles = SEED_PLANES.filter(
+  // Se suscribe al catálogo para re-renderizar cuando llega de Firestore.
+  useCatalogo((s) => s.planes);
+  const todosLosPlanes = plantillas();
+  const planesDisponibles = todosLosPlanes.filter(
     (p) => !carreras.some((c) => c.id === p.id),
   );
 
@@ -98,7 +102,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
       setAgregando(false);
       return;
     }
-    const plan = SEED_PLANES.find((p) => p.id === value);
+    const plan = todosLosPlanes.find((p) => p.id === value);
     if (plan) {
       loadSeedPlan(plan);
       setAgregando(false);

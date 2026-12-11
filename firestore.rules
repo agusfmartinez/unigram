@@ -6,6 +6,13 @@ rules_version = '2';
 //   usuarios/{uid}/carreras/{id}  → una carrera (plan + estados + cursadas)
 //   usuarios/{uid}/datos/historia → historia académica
 //   usuarios/{uid}/datos/oferta   → oferta del cuatrimestre
+//
+// Catálogo compartido (sin datos personales):
+//
+//   planes/{id}   → plan de estudios con correlativas. Lo lee cualquiera
+//                   (también sin sesión); lo escribe solo un admin.
+//   admins/{uid}  → existe = ese usuario es admin. Se crea A MANO desde la
+//                   consola de Firebase: la app no puede escribirlo.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -24,8 +31,23 @@ service cloud.firestore {
       }
     }
 
+    match /admins/{uid} {
+      allow read: if esDuenio(uid);
+      allow write: if false;
+    }
+
+    match /planes/{id} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
     function esDuenio(uid) {
       return request.auth != null && request.auth.uid == uid;
+    }
+
+    function esAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
   }
 }
