@@ -220,8 +220,13 @@ export function Oferta() {
   const todos = [...bloquesPorDia.values()].flat();
   const conChoque = new Set(todos.filter((b) => b.choca).map((b) => b.codigo));
   const horas = todos.reduce((n, b) => n + (b.fin - b.ini), 0) / 60;
-  const desde = Math.min(8 * 60, ...todos.map((b) => Math.floor(b.ini / 60) * 60));
-  const hasta = Math.max(22 * 60, ...todos.map((b) => Math.ceil(b.fin / 60) * 60));
+  // La grilla se ajusta a lo elegido (con una hora de margen); vacía muestra 8–22.
+  const desde = todos.length
+    ? Math.max(0, Math.min(...todos.map((b) => Math.floor(b.ini / 60) * 60)) - 60)
+    : 8 * 60;
+  const hasta = todos.length
+    ? Math.min(24 * 60, Math.max(...todos.map((b) => Math.ceil(b.fin / 60) * 60)) + 60)
+    : 22 * 60;
   const dias = [1, 2, 3, 4, 5, ...((bloquesPorDia.get(6)?.length ?? 0) > 0 ? [6] : [])];
 
   const elegir = (codigo: string, comision: string) => {
