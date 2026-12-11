@@ -155,7 +155,10 @@ export interface ComisionOferta {
   materia: string; // nombre tal cual viene en la oferta
   comision: string; // "1", "2"… o el texto crudo si no es numérica
   turno: string;
+  /** Vacío = horario a coordinar. */
   franjas: Franja[];
+  docente?: string;
+  modalidad?: string;
 }
 
 /**

@@ -31,6 +31,7 @@ import { carreraAPlan } from "@/lib/plantillas";
 import { parsePlanEstudios } from "@/lib/parsers/parsePlanEstudios";
 import { carreraId } from "@/store/useAppStore";
 import {
+  claveCodigo,
   cuatrimestreDeNombre,
   leerHojas,
   parseComisiones,
@@ -700,7 +701,14 @@ function OfertasPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: ()
     setError(null);
   }, [plan]);
 
-  const codigosPlan = new Set(plan?.materias.map((m) => m.codigo) ?? []);
+  // Código normalizado → código tal cual está en el plan ("4" ↔ "004").
+  const codigosPlan = new Map((plan?.materias ?? []).map((m) => [claveCodigo(m.codigo), m.codigo]));
+  /** Solo las comisiones de materias del plan, con el código del plan. */
+  const delPlan = (r: ResultadoOferta) =>
+    r.comisiones.flatMap((c) => {
+      const codigo = codigosPlan.get(claveCodigo(c.codigo));
+      return codigo ? [{ ...c, codigo }] : [];
+    });
 
   const elegirHoja = (nombre: string) => {
     setHoja(nombre);
@@ -717,13 +725,18 @@ function OfertasPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: ()
     try {
       const hs = (await leerHojas(file)).map((h) => {
         const r = parseComisiones(h.filas);
-        return { nombre: h.nombre, r, enPlan: r.comisiones.filter((c) => codigosPlan.has(c.codigo)).length };
+        return { nombre: h.nombre, r, enPlan: delPlan(r).length };
       });
-      const validas = hs.filter((h) => h.r.comisiones.length > 0);
-      if (validas.length === 0) throw new Error(hs[0]?.r.problemas[0] ?? "no se encontraron comisiones");
+      const validas = hs.filter((h) => h.enPlan > 0);
+      if (validas.length === 0)
+        throw new Error(hs[0]?.r.problemas[0] ?? "ninguna hoja tiene materias de este plan");
       setHojas(validas);
-      // Por defecto, la hoja que más comisiones del plan trae.
-      elegirHoja([...validas].sort((a, b) => b.enPlan - a.enPlan)[0].nombre);
+      // Por defecto, el cuatrimestre más reciente según el nombre de la hoja.
+      elegirHoja(
+        [...validas].sort((a, b) =>
+          (cuatrimestreDeNombre(b.nombre) ?? "").localeCompare(cuatrimestreDeNombre(a.nombre) ?? ""),
+        )[0].nombre,
+      );
     } catch (e) {
       setError("No se pudo leer el Excel: " + (e as Error).message);
     }
@@ -742,7 +755,7 @@ function OfertasPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: ()
         id: `${plan.id}__${cuatrimestre}`,
         planId: plan.id,
         cuatrimestre,
-        comisiones: sel.r.comisiones,
+        comisiones: delPlan(sel.r),
         publicadoEn: new Date().toISOString(),
       };
       await publicarOferta(o);
@@ -809,9 +822,15 @@ function OfertasPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: ()
         />
 
         {hojas.length === 0 ? (
-          <Button variant="outline" className="w-fit" onClick={() => fileRef.current?.click()}>
-            <Upload className="size-4" /> Subir Excel de oferta
-          </Button>
+          <div className="space-y-1.5">
+            <Button variant="outline" className="w-fit" onClick={() => fileRef.current?.click()}>
+              <Upload className="size-4" /> Subir planilla de horarios
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              La planilla oficial de la facultad, descargada como .xlsx. Se toman solo las materias
+              de este plan, por código.
+            </p>
+          </div>
         ) : (
           <div className="space-y-4 rounded-lg bg-muted/40 p-4">
             <div className="space-y-1.5">
@@ -823,7 +842,7 @@ function OfertasPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: ()
                 <SelectContent>
                   {hojas.map((h) => (
                     <SelectItem key={h.nombre} value={h.nombre}>
-                      {h.nombre.trim()} · {h.r.comisiones.length} comisiones ({h.enPlan} del plan)
+                      {h.nombre.trim()} · {h.enPlan} comisiones del plan
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -850,12 +869,15 @@ function OfertasPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: ()
             {sel && (
               <div className="space-y-1 text-sm">
                 <p>
-                  {new Set(sel.r.comisiones.map((c) => c.codigo)).size} materias,{" "}
-                  {sel.r.comisiones.length} comisiones.{" "}
+                  Se publican {new Set(delPlan(sel.r).map((c) => c.codigo)).size} materias y{" "}
+                  {sel.enPlan} comisiones de este plan
+                  {delPlan(sel.r).some((c) => c.franjas.length === 0) &&
+                    ` (${delPlan(sel.r).filter((c) => c.franjas.length === 0).length} con horario a coordinar)`}
+                  .{" "}
                   {sel.r.comisiones.length - sel.enPlan > 0 && (
                     <span className="text-muted-foreground">
-                      {sel.r.comisiones.length - sel.enPlan} comisiones son de materias que no
-                      están en el plan: se publican igual, pero no se van a ver en el simulador.
+                      Se descartan {sel.r.comisiones.length - sel.enPlan} comisiones de materias
+                      que no son de este plan.
                     </span>
                   )}
                 </p>

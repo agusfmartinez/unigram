@@ -45,6 +45,7 @@ interface Bloque {
   codigo: string;
   nombre: string;
   comision: string;
+  docente?: string;
   franja: Franja;
   ini: number;
   fin: number;
@@ -176,6 +177,7 @@ export function Oferta() {
                 codigo: e.codigo,
                 nombre: e.nombre,
                 comision: e.comision.comision,
+                docente: e.comision.docente,
                 franja: f,
                 ini: minutos(f.inicio),
                 fin: minutos(f.fin),
@@ -277,7 +279,12 @@ export function Oferta() {
                 key={c.comision}
                 type="button"
                 onClick={() => elegir(m.codigo, c.comision)}
-                title={c.franjas.map((f) => `${DIAS[f.dia]} ${f.inicio}–${f.fin} · ${f.modalidad}`).join("\n")}
+                title={[
+                  ...c.franjas.map((f) => `${DIAS[f.dia]} ${f.inicio}–${f.fin} · ${f.modalidad}`),
+                  c.docente ? `Docente: ${c.docente}` : "",
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
                 className={cn(
                   "rounded-md px-2 py-1 text-left text-xs ring-1 transition-colors",
                   on
@@ -295,7 +302,15 @@ export function Oferta() {
                 }
               >
                 <span className="font-medium">Com. {c.comision}</span>
-                <span className="text-muted-foreground"> · {c.franjas.map(franjaTexto).join(" · ")}</span>
+                <span className="text-muted-foreground">
+                  {" · "}
+                  {c.franjas.length > 0 ? c.franjas.map(franjaTexto).join(" · ") : "horario a coordinar"}
+                </span>
+                {c.docente && (
+                  <span className="block max-w-64 truncate text-[11px] text-muted-foreground">
+                    {c.docente}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -454,6 +469,15 @@ export function Oferta() {
             </div>
           </CardHeader>
           <CardContent>
+            {elegidas.some((e) => e.comision.franjas.length === 0) && (
+              <p className="pb-3 text-sm text-muted-foreground">
+                Horario a coordinar:{" "}
+                {elegidas
+                  .filter((e) => e.comision.franjas.length === 0)
+                  .map((e) => `${e.nombre} (Com. ${e.comision.comision})`)
+                  .join(", ")}
+              </p>
+            )}
             {elegidas.length === 0 && (
               <p className="pb-3 text-sm text-muted-foreground">
                 Elegí una comisión de cada materia que quieras cursar y se arma acá.
@@ -497,7 +521,7 @@ export function Oferta() {
                     {(bloquesPorDia.get(d) ?? []).map((b, i) => (
                       <div
                         key={`${b.codigo}-${i}`}
-                        title={`${b.nombre} · Com. ${b.comision}\n${b.franja.inicio}–${b.franja.fin} · ${b.franja.modalidad}`}
+                        title={`${b.nombre} · Com. ${b.comision}\n${b.franja.inicio}–${b.franja.fin} · ${b.franja.modalidad}${b.docente ? `\n${b.docente}` : ""}`}
                         className={cn(
                           "absolute overflow-hidden rounded-md px-1.5 py-1 text-[11px] leading-tight",
                           b.choca && "ring-2 ring-destructive",
@@ -516,6 +540,7 @@ export function Oferta() {
                           Com. {b.comision} · {horaCorta(b.franja.inicio)}–{horaCorta(b.franja.fin)}
                         </div>
                         <div className="opacity-70">{b.franja.modalidad}</div>
+                        {b.docente && <div className="truncate opacity-70">{b.docente}</div>}
                       </div>
                     ))}
                   </div>
