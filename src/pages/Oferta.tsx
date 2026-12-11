@@ -98,6 +98,7 @@ export function Oferta() {
   const [soloCursables, setSoloCursables] = useState(true);
   const [suponerEnCurso, setSuponerEnCurso] = useState(true);
   const [turno, setTurno] = useState<TurnoFiltro>("todos");
+  const [dia, setDia] = useState("todos");
   const [activoId, setActivoId] = useState("a");
 
   const escenarios = (oferta && carrera?.simulaciones?.[oferta.id]) || [ESCENARIO_INICIAL];
@@ -156,12 +157,15 @@ export function Oferta() {
   const q = busqueda.trim().toLowerCase();
   const visibles = materias
     .map((x) =>
-      turno === "todos"
+      turno === "todos" && dia === "todos"
         ? x
         : {
             ...x,
             comisiones: x.comisiones.filter(
-              (c) => turnoDe(c) === turno || activo.seleccion[x.materia.codigo] === c.comision,
+              (c) =>
+                activo.seleccion[x.materia.codigo] === c.comision ||
+                ((turno === "todos" || turnoDe(c) === turno) &&
+                  (dia === "todos" || c.franjas.some((f) => f.dia === Number(dia)))),
             ),
           },
     )
@@ -415,17 +419,17 @@ export function Oferta() {
         <Card>
           <CardHeader className="space-y-3">
             <CardTitle className="text-base">Materias ofertadas</CardTitle>
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-8"
-                placeholder="Buscar materia o código…"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <div role="tablist" className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm">
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  className="pl-8"
+                  placeholder="Buscar materia o código…"
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                />
+              </div>
+              <div role="tablist" className="inline-flex shrink-0 rounded-lg border bg-muted/40 p-0.5 text-sm">
                 {([
                   [true, "Puedo cursar"],
                   [false, "Todas"],
@@ -437,7 +441,7 @@ export function Oferta() {
                     aria-selected={soloCursables === v}
                     onClick={() => setSoloCursables(v)}
                     className={cn(
-                      "rounded-md px-3 py-1.5 font-medium whitespace-nowrap transition-colors",
+                      "rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition-colors",
                       soloCursables === v
                         ? "bg-background text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground",
@@ -447,8 +451,10 @@ export function Oferta() {
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
               <Select value={turno} onValueChange={(v) => setTurno(v as TurnoFiltro)}>
-                <SelectTrigger size="sm" className="w-36" aria-label="Turno">
+                <SelectTrigger size="sm" className="w-full" aria-label="Turno">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -458,22 +464,35 @@ export function Oferta() {
                   <SelectItem value="n">Noche</SelectItem>
                 </SelectContent>
               </Select>
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={suponerEnCurso}
-                  onChange={(e) => setSuponerEnCurso(e.target.checked)}
-                  className="accent-[var(--primary)]"
-                />
-                Contar como aprobadas las que estoy cursando
-              </label>
+              <Select value={dia} onValueChange={setDia}>
+                <SelectTrigger size="sm" className="w-full" aria-label="Día">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos los días</SelectItem>
+                  {[1, 2, 3, 4, 5, 6].map((d) => (
+                    <SelectItem key={d} value={String(d)}>
+                      {DIAS[d]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={suponerEnCurso}
+                onChange={(e) => setSuponerEnCurso(e.target.checked)}
+                className="accent-[var(--primary)]"
+              />
+              Contar como aprobadas las que estoy cursando
+            </label>
           </CardHeader>
           <CardContent className="max-h-[70vh] overflow-y-auto">
             {visibles.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
-                {turno !== "todos"
-                  ? "No hay materias con comisiones en ese turno."
+                {turno !== "todos" || dia !== "todos"
+                  ? "No hay materias con comisiones en ese turno o día."
                   : soloCursables
                   ? "No hay materias ofertadas que puedas cursar con lo que tenés aprobado."
                   : "No hay materias que coincidan."}
