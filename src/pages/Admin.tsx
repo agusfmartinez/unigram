@@ -28,7 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { carreraAPlan } from "@/lib/plantillas";
-import { parsePlanEstudios } from "@/lib/parsers/parsePlanEstudios";
+import { leerPlan } from "@/lib/parsers/leerArchivo";
 import { carreraId } from "@/store/useAppStore";
 import {
   claveCodigo,
@@ -102,11 +102,14 @@ export function Admin() {
 
   const leerXls = async (file: File) => {
     try {
-      const { carrera: base } = await parsePlanEstudios(file);
+      const { carrera: base, correlatividades: delArchivo } = await leerPlan(file);
       if (base.materias.length === 0) throw new Error("el archivo no tiene materias");
       const id = carreraId(base.nombre, base.version);
-      // El XLS del SIU no trae correlativas: si el plan ya estaba, se conservan.
-      const correlatividades = planes.find((p) => p.id === id)?.correlatividades ?? {};
+      // Si el plan ya estaba, se conservan sus correlativas (pueden tener
+      // ediciones del admin); si no, las del archivo (el PDF de UNLAM las trae).
+      const previas = planes.find((p) => p.id === id)?.correlatividades;
+      const correlatividades =
+        previas && Object.keys(previas).length > 0 ? previas : (delArchivo ?? {});
       setAPublicar({
         carrera: { ...base, id, correlatividades, cursadas: {}, importadaEn: new Date().toISOString() },
         uniId: subiendoPara,
@@ -246,7 +249,7 @@ export function Admin() {
           <input
             ref={fileRef}
             type="file"
-            accept=".xls,.xlsx"
+            accept=".xls,.xlsx,.pdf"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -277,7 +280,7 @@ export function Admin() {
                   </div>
                   <div className="flex items-center gap-1">
                     <Button variant="outline" size="sm" onClick={() => subirXls(u.id)}>
-                      <Upload className="size-3.5" /> Subir plan (XLS)
+                      <Upload className="size-3.5" /> Subir plan (XLS o PDF)
                     </Button>
                     <Button
                       variant="ghost"

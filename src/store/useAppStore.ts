@@ -371,6 +371,7 @@ export const useAppStore = create<AppState>()(
           correlatividades:
             planCatalogo(id)?.correlatividades ??
             existe?.correlatividades ??
+            result.correlatividades ??
             {},
           cursadas: prunearCursadas(materias, existe?.cursadas ?? {}),
           importadaEn: new Date().toISOString(),

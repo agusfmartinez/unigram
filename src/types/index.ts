@@ -111,6 +111,8 @@ export interface Carrera {
 export interface PlanParseResult {
   carrera: Omit<Carrera, "id" | "correlatividades" | "cursadas" | "importadaEn">;
   alumno: Alumno | null;
+  /** Correlativas que trae el archivo (el PDF de UNLAM sí, el XLS del SIU no). */
+  correlatividades?: Record<string, string[]>;
 }
 
 /**

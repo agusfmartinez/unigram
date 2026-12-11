@@ -31,8 +31,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { parsePlanEstudios } from "@/lib/parsers/parsePlanEstudios";
-import { parseHistoriaAcademica } from "@/lib/parsers/parseHistoriaAcademica";
+import { esPdf, leerHistoria, leerPlan } from "@/lib/parsers/leerArchivo";
 import { parseOferta } from "@/lib/parsers/parseOferta";
 import { useAppStore, useHasData, type ResumenImportHistoria } from "@/store/useAppStore";
 import { planACarrera } from "@/lib/plantillas";
@@ -137,8 +136,9 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     setLoading((p) => ({ ...p, [tipo]: true }));
     try {
       if (tipo === "plan") {
-        const result = await parsePlanEstudios(file);
-        const pareceHistoria = result.carrera.materias.every((m) => m.anio == null);
+        const result = await leerPlan(file);
+        // El PDF de UNLAM no trae años: el chequeo es solo para el XLS del SIU.
+        const pareceHistoria = !esPdf(file) && result.carrera.materias.every((m) => m.anio == null);
         if (result.carrera.materias.length > 0 && pareceHistoria) {
           const seguir = await confirmar(
             "Este archivo no parece un Plan de estudios (ninguna materia tiene año/módulo). " +
@@ -160,7 +160,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         setAgregando(false);
         onNavigate("dashboard");
       } else if (tipo === "historia") {
-        const { entradas, alumno } = await parseHistoriaAcademica(file);
+        const { entradas, alumno } = await leerHistoria(file);
         setResumen(importHistoria(entradas, alumno));
       } else {
         importOferta(await parseOferta(file));
@@ -364,7 +364,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
                           {p.facultad ? ` — ${p.facultad}` : ""}
                         </SelectItem>
                       ))}
-                      <SelectItem value="__xls__">Mi carrera no está: importar plan (XLS)…</SelectItem>
+                      <SelectItem value="__xls__">Mi carrera no está: importar plan (XLS o PDF)…</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -417,6 +417,9 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
             <li>Plan de estudios → Exportar a Excel (XLS)</li>
             <li>Historia académica → Exportar a Excel (XLS)</li>
           </ol>
+          <p className="mt-2 text-xs text-muted-foreground">
+            ¿Sos de la UNLAM? Subí directamente los PDF de plan de estudios e historia académica.
+          </p>
         </div>
       </div>
       </section>
@@ -641,7 +644,7 @@ function DropZone({ tipo, label, desc, icon: Icon, loading, done, onFile }: Drop
       <input
         ref={ref}
         type="file"
-        accept=".xls,.xlsx"
+        accept=".xls,.xlsx,.pdf"
         className="hidden"
         onChange={(e) => {
           if (e.target.files?.[0]) onFile(e.target.files[0], tipo);
