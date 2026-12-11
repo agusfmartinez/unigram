@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { carreraAPlan } from "@/lib/plantillas";
 import { parsePlanEstudios } from "@/lib/parsers/parsePlanEstudios";
-import { carreraId, useAppStore } from "@/store/useAppStore";
+import { carreraId } from "@/store/useAppStore";
 import {
   borrarPlanCatalogo,
   borrarUniversidad,
@@ -64,12 +64,44 @@ export function Admin() {
   const errorCatalogo = useCatalogo((s) => s.error);
   const [borrando, setBorrando] = useState<PlanCatalogo | null>(null);
   const [moviendo, setMoviendo] = useState<PlanCatalogo | null>(null);
+  const [editandoUni, setEditandoUni] = useState<Universidad | "nueva" | null>(null);
+  const [subiendoPara, setSubiendoPara] = useState<string>("");
+  const [aPublicar, setAPublicar] = useState<{ carrera: Carrera; uniId: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     recargarCatalogo();
   }, []);
+
+  const planesDe = (uniId: string) =>
+    planes.filter((p) => universidadDe(p, universidades)?.id === uniId);
+  const sinUniversidad = planes.filter((p) => !universidadDe(p, universidades));
+
+  const subirXls = (uniId: string) => {
+    setSubiendoPara(uniId);
+    setError(null);
+    setAviso(null);
+    fileRef.current?.click();
+  };
+
+  const leerXls = async (file: File) => {
+    try {
+      const { carrera: base } = await parsePlanEstudios(file);
+      if (base.materias.length === 0) throw new Error("el archivo no tiene materias");
+      const id = carreraId(base.nombre, base.version);
+      // El XLS del SIU no trae correlativas: si el plan ya estaba, se conservan.
+      const correlatividades = planes.find((p) => p.id === id)?.correlatividades ?? {};
+      setAPublicar({
+        carrera: { ...base, id, correlatividades, cursadas: {}, importadaEn: new Date().toISOString() },
+        uniId: subiendoPara,
+      });
+    } catch (e) {
+      setError("No se pudo leer el plan: " + (e as Error).message);
+    }
+  };
 
   const confirmarBorrado = async () => {
     if (!borrando) return;
@@ -85,109 +117,190 @@ export function Admin() {
     }
   };
 
+  const borrarUni = async (u: Universidad) => {
+    setError(null);
+    try {
+      await borrarUniversidad(u.id);
+    } catch (e) {
+      setError("No se pudo borrar: " + (e as Error).message);
+    }
+  };
+
+  const tablaPlanes = (lista: PlanCatalogo[]) =>
+    lista.length === 0 ? (
+      <p className="py-3 text-sm text-muted-foreground">Todavía no hay planes publicados.</p>
+    ) : (
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Carrera / plan</TableHead>
+              <TableHead>Facultad</TableHead>
+              <TableHead className="text-right">Materias</TableHead>
+              <TableHead className="text-right">Con correlativas</TableHead>
+              <TableHead>Actualizado</TableHead>
+              <TableHead className="w-20" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lista.map((p) => (
+              <TableRow key={p.id}>
+                <TableCell>
+                  <div className="font-medium">{p.nombre}</div>
+                  <div className="font-mono text-xs text-muted-foreground">
+                    {p.codigo} · {p.version}
+                  </div>
+                </TableCell>
+                <TableCell className="text-sm">{p.facultad || "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {p.materias.filter((m) => m.esPrincipal).length}
+                  <span className="text-muted-foreground">
+                    {" "}+ {p.materias.filter((m) => !m.esPrincipal).length}
+                  </span>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{contarCorrelativas(p)}</TableCell>
+                <TableCell className="tabular-nums">{fecha(p.actualizadoEn)}</TableCell>
+                <TableCell>
+                  <div className="flex justify-end">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Cambiar universidad / facultad"
+                      onClick={() => setMoviendo(p)}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Quitar del catálogo"
+                      onClick={() => setBorrando(p)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    );
+
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
-          <CardTitle className="text-base">Planes publicados</CardTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => recargarCatalogo()}
-            disabled={estado === "cargando"}
-          >
-            <RefreshCw className={estado === "cargando" ? "size-3.5 animate-spin" : "size-3.5"} />
-            Recargar
-          </Button>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <CardTitle className="text-base">Universidades y planes de estudio</CardTitle>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => recargarCatalogo()}
+              disabled={estado === "cargando"}
+            >
+              <RefreshCw className={estado === "cargando" ? "size-3.5 animate-spin" : "size-3.5"} />
+              Recargar
+            </Button>
+            <Button size="sm" onClick={() => setEditandoUni("nueva")}>
+              <Plus className="size-3.5" /> Universidad
+            </Button>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-6">
           <p className="max-w-prose text-sm text-pretty text-muted-foreground">
-            Todos los usuarios ven estos planes al agregar una carrera, y sus correlativas
-            reemplazan las que tengan cargadas. Para editar las correlativas de un plan, activá esa
-            carrera y usá el mapa de Correlatividades: los cambios se publican al guardar.
+            Los usuarios eligen su universidad y después su carrera. Los planes se cargan con el XLS
+            del plan de estudios del SIU: se publican materias y créditos, nunca notas ni datos
+            personales. Las correlativas se editan activando la carrera y usando el mapa de
+            Correlatividades; se publican al guardar.
           </p>
           {errorCatalogo && estado === "error" && (
             <p className="text-sm text-destructive">No se pudo leer el catálogo: {errorCatalogo}</p>
           )}
           {error && <p className="text-sm text-destructive">{error}</p>}
-          {planes.length === 0 ? (
+          {aviso && <p className="text-sm">{aviso}</p>}
+
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xls,.xlsx"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) leerXls(f);
+              e.target.value = "";
+            }}
+          />
+
+          {universidades.length === 0 && (
             <p className="py-6 text-center text-sm text-muted-foreground">
-              Todavía no hay planes en el catálogo.
+              Todavía no hay universidades. Empezá agregando una.
             </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Plan</TableHead>
-                    <TableHead>Facultad / universidad</TableHead>
-                    <TableHead className="text-right">Materias</TableHead>
-                    <TableHead className="text-right">Con correlativas</TableHead>
-                    <TableHead>Actualizado</TableHead>
-                    <TableHead className="w-10" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {planes.map((p) => (
-                    <TableRow key={p.id}>
-                      <TableCell>
-                        <div className="font-medium">{p.nombre}</div>
-                        <div className="font-mono text-xs text-muted-foreground">
-                          {p.codigo} · {p.version}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-sm">
-                        <div>{p.facultad || "—"}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {universidadDe(p, universidades)?.nombre ?? (
-                            <span className="text-destructive">
-                              {p.universidad} · sin universidad del catálogo
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {p.materias.filter((m) => m.esPrincipal).length}
-                        <span className="text-muted-foreground">
-                          {" "}+ {p.materias.filter((m) => !m.esPrincipal).length}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">{contarCorrelativas(p)}</TableCell>
-                      <TableCell className="tabular-nums">{fecha(p.actualizadoEn)}</TableCell>
-                      <TableCell>
-                        <div className="flex">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Cambiar universidad / facultad"
-                            onClick={() => setMoviendo(p)}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title="Quitar del catálogo"
-                            onClick={() => setBorrando(p)}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+          )}
+
+          {universidades.map((u) => {
+            const lista = planesDe(u.id);
+            return (
+              <section key={u.id} className="space-y-2 border-t pt-5 first-of-type:border-t-0 first-of-type:pt-0">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold">
+                      {u.nombre}
+                      {u.sigla && <span className="font-normal text-muted-foreground"> · {u.sigla}</span>}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {u.facultades.length > 0 ? u.facultades.join(" · ") : "Sin facultades cargadas"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button variant="outline" size="sm" onClick={() => subirXls(u.id)}>
+                      <Upload className="size-3.5" /> Subir plan (XLS)
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title="Editar universidad"
+                      onClick={() => setEditandoUni(u)}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title={lista.length > 0 ? "Tiene planes: movelos antes de borrarla" : "Borrar universidad"}
+                      disabled={lista.length > 0}
+                      onClick={() => borrarUni(u)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+                {tablaPlanes(lista)}
+              </section>
+            );
+          })}
+
+          {sinUniversidad.length > 0 && (
+            <section className="space-y-2 border-t pt-5">
+              <div>
+                <h3 className="font-semibold text-destructive">Planes sin universidad</h3>
+                <p className="text-xs text-muted-foreground">
+                  Usá el lápiz para asignarles una universidad del catálogo.
+                </p>
+              </div>
+              {tablaPlanes(sinUniversidad)}
+            </section>
           )}
         </CardContent>
       </Card>
 
-      <PublicarPlan />
-
-      <Universidades />
-
+      <PublicarPlan
+        valor={aPublicar}
+        onClose={() => setAPublicar(null)}
+        onPublicado={(t) => setAviso(t)}
+      />
       <MoverPlan plan={moviendo} onClose={() => setMoviendo(null)} />
+      <EditarUniversidad valor={editandoUni} onClose={() => setEditandoUni(null)} />
 
       <Dialog open={borrando != null} onOpenChange={(o) => !o && setBorrando(null)}>
         <DialogContent>
@@ -212,158 +325,84 @@ export function Admin() {
   );
 }
 
-/** Publicar (o actualizar) un plan desde una carrera propia o desde el XLS del SIU. */
-function PublicarPlan() {
-  const carreras = useAppStore((s) => s.carreras);
+/** Confirmar la publicación de un plan leído del XLS: universidad y facultad. */
+function PublicarPlan({
+  valor,
+  onClose,
+  onPublicado,
+}: {
+  valor: { carrera: Carrera; uniId: string } | null;
+  onClose: () => void;
+  onPublicado: (texto: string) => void;
+}) {
   const planes = useCatalogo((s) => s.planes);
   const universidades = useCatalogo((s) => s.universidades);
-  const [origen, setOrigen] = useState<Carrera | null>(null);
-  const [facultad, setFacultad] = useState("");
   const [uniId, setUniId] = useState("");
+  const [facultad, setFacultad] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const origen = valor?.carrera ?? null;
+  const existente = origen ? planes.find((p) => p.id === origen.id) : undefined;
 
-  const elegir = (c: Carrera) => {
-    setOrigen(c);
-    setMensaje(null);
-    const existente = planes.find((p) => p.id === c.id);
-    setFacultad(existente?.facultad ?? "");
-    setUniId(
-      (existente && universidadDe(existente, universidades)?.id) ??
-        universidades.find((u) => u.nombre.toLowerCase() === c.universidad?.toLowerCase())?.id ??
-        (universidades.length === 1 ? universidades[0].id : ""),
-    );
-  };
-
-  const desdeXls = async (file: File) => {
-    setMensaje(null);
-    try {
-      const { carrera: base } = await parsePlanEstudios(file);
-      if (base.materias.length === 0) throw new Error("el archivo no tiene materias");
-      const id = carreraId(base.nombre, base.version);
-      // El XLS no trae correlativas: se conservan las del catálogo o las de mi carrera.
-      const correlatividades =
-        planes.find((p) => p.id === id)?.correlatividades ??
-        carreras.find((c) => c.id === id)?.correlatividades ??
-        {};
-      elegir({ ...base, id, correlatividades, cursadas: {}, importadaEn: new Date().toISOString() });
-    } catch (e) {
-      setMensaje({ ok: false, texto: "No se pudo leer el plan: " + (e as Error).message });
-    }
-  };
-
-  const yaPublicado = origen ? planes.some((p) => p.id === origen.id) : false;
+  useEffect(() => {
+    if (!valor) return;
+    const u = universidades.find((x) => x.id === valor.uniId);
+    setUniId(valor.uniId);
+    setFacultad(existente?.facultad ?? u?.facultades[0] ?? "");
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valor]);
 
   const uni = universidades.find((u) => u.id === uniId);
 
   const publicar = async () => {
     if (!origen || !uni) return;
     setOcupado(true);
-    setMensaje(null);
+    setError(null);
     try {
       await publicarPlan(carreraAPlan(origen, uni, facultad));
-      setMensaje({
-        ok: true,
-        texto: `${origen.nombre} ${yaPublicado ? "actualizado" : "publicado"} en el catálogo.`,
-      });
-      setOrigen(null);
+      onPublicado(`${origen.nombre} ${existente ? "actualizado" : "publicado"} en el catálogo.`);
+      onClose();
     } catch (e) {
-      setMensaje({ ok: false, texto: "No se pudo publicar: " + (e as Error).message });
+      setError("No se pudo publicar: " + (e as Error).message);
     } finally {
       setOcupado(false);
     }
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Publicar un plan</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="max-w-prose text-sm text-pretty text-muted-foreground">
-          Tomá una de tus carreras o subí el XLS del plan del SIU. Se publican las materias,
-          créditos y correlativas; nunca tus notas, estados ni datos personales.
-        </p>
-
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-64 flex-1 space-y-1.5">
-            <Label>Desde una de mis carreras</Label>
-            <Select
-              value={origen && carreras.some((c) => c.id === origen.id) ? origen.id : ""}
-              onValueChange={(id) => {
-                const c = carreras.find((x) => x.id === id);
-                if (c) elegir(c);
-              }}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Elegí una carrera…" />
-              </SelectTrigger>
-              <SelectContent>
-                {carreras.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.nombre} · {c.version}
-                    {planes.some((p) => p.id === c.id) ? " (publicado)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".xls,.xlsx"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) desdeXls(f);
-              e.target.value = "";
-            }}
-          />
-          <Button variant="outline" onClick={() => fileRef.current?.click()}>
-            <Upload className="size-4" /> Subir XLS del plan
+    <Dialog open={valor != null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{origen?.nombre}</DialogTitle>
+          <DialogDescription>
+            <span className="font-mono">
+              {origen?.codigo} · {origen?.version}
+            </span>
+            {" — "}
+            {origen?.materias.filter((m) => m.esPrincipal).length} materias,{" "}
+            {origen?.materias.filter((m) => !m.esPrincipal).length} actividades de crédito.
+            {existente &&
+              " Ya está publicado: se reemplazan las materias y se conservan las correlativas."}
+          </DialogDescription>
+        </DialogHeader>
+        <CamposUbicacion
+          uniId={uniId}
+          setUniId={setUniId}
+          facultad={facultad}
+          setFacultad={setFacultad}
+        />
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={ocupado}>
+            Cancelar
           </Button>
-        </div>
-
-        {origen && (
-          <div className="space-y-4 rounded-lg bg-muted/40 p-4">
-            <div className="text-sm">
-              <span className="font-medium">{origen.nombre}</span>{" "}
-              <span className="font-mono text-xs text-muted-foreground">
-                {origen.codigo} · {origen.version}
-              </span>
-              <div className="text-xs text-muted-foreground">
-                {origen.materias.filter((m) => m.esPrincipal).length} materias,{" "}
-                {origen.materias.filter((m) => !m.esPrincipal).length} actividades de crédito,{" "}
-                {Object.values(origen.correlatividades).filter((l) => l.length > 0).length} con
-                correlativas
-                {yaPublicado && " · ya está publicado: se reemplaza"}
-              </div>
-            </div>
-            <CamposUbicacion
-              uniId={uniId}
-              setUniId={setUniId}
-              facultad={facultad}
-              setFacultad={setFacultad}
-            />
-            <div className="flex gap-2">
-              <Button onClick={publicar} disabled={ocupado || !uni}>
-                {ocupado ? "Publicando…" : yaPublicado ? "Actualizar en el catálogo" : "Publicar"}
-              </Button>
-              <Button variant="ghost" onClick={() => setOrigen(null)} disabled={ocupado}>
-                Cancelar
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {mensaje && (
-          <p className={mensaje.ok ? "text-sm text-foreground" : "text-sm text-destructive"}>
-            {mensaje.texto}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+          <Button onClick={publicar} disabled={ocupado || !uni}>
+            {ocupado ? "Publicando…" : existente ? "Actualizar" : "Publicar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -386,7 +425,7 @@ function CamposUbicacion({
   if (universidades.length === 0) {
     return (
       <p className="text-sm text-destructive">
-        Primero cargá una universidad en la sección Universidades, más abajo.
+        Primero cargá una universidad.
       </p>
     );
   }
@@ -504,82 +543,6 @@ function MoverPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: () =
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** ABM de universidades del catálogo, con sus facultades. */
-function Universidades() {
-  const universidades = useCatalogo((s) => s.universidades);
-  const planes = useCatalogo((s) => s.planes);
-  const [editando, setEditando] = useState<Universidad | "nueva" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const borrar = async (u: Universidad) => {
-    setError(null);
-    try {
-      await borrarUniversidad(u.id);
-    } catch (e) {
-      setError("No se pudo borrar: " + (e as Error).message);
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-3">
-        <CardTitle className="text-base">Universidades</CardTitle>
-        <Button variant="outline" size="sm" onClick={() => setEditando("nueva")}>
-          <Plus className="size-3.5" /> Agregar
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="max-w-prose text-sm text-pretty text-muted-foreground">
-          Los usuarios eligen primero su universidad y después su carrera. Las facultades agrupan
-          los planes dentro de cada universidad.
-        </p>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {universidades.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            Todavía no hay universidades.
-          </p>
-        ) : (
-          <ul className="divide-y">
-            {universidades.map((u) => {
-              const enUso = planes.filter((p) => universidadDe(p, universidades)?.id === u.id).length;
-              return (
-                <li key={u.id} className="flex items-start justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <div className="font-medium">
-                      {u.nombre}
-                      {u.sigla && <span className="text-muted-foreground"> · {u.sigla}</span>}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {u.facultades.length > 0 ? u.facultades.join(" · ") : "Sin facultades"}
-                      {" · "}
-                      {enUso} {enUso === 1 ? "plan" : "planes"}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0">
-                    <Button variant="ghost" size="icon" title="Editar" onClick={() => setEditando(u)}>
-                      <Pencil className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title={enUso > 0 ? "Tiene planes: movelos antes de borrarla" : "Borrar"}
-                      disabled={enUso > 0}
-                      onClick={() => borrar(u)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </CardContent>
-      <EditarUniversidad valor={editando} onClose={() => setEditando(null)} />
-    </Card>
   );
 }
 
