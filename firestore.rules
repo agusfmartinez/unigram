@@ -9,8 +9,10 @@ rules_version = '2';
 //
 // Catálogo compartido (sin datos personales):
 //
-//   planes/{id}   → plan de estudios con correlativas. Lo lee cualquiera
-//                   (también sin sesión); lo escribe solo un admin.
+//   universidades/{id} → universidad con sus facultades.
+//   planes/{id}   → plan de estudios con correlativas.
+//                   Ambos los lee cualquiera (también sin sesión) y los
+//                   escribe solo un admin.
 //   admins/{uid}  → existe = ese usuario es admin. Se crea A MANO desde la
 //                   consola de Firebase: la app no puede escribirlo.
 service cloud.firestore {
@@ -37,6 +39,11 @@ service cloud.firestore {
     }
 
     match /planes/{id} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    match /universidades/{id} {
       allow read: if true;
       allow write: if esAdmin();
     }

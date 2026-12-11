@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { PlanCatalogo } from "@/types";
+import type { PlanCatalogo, Universidad } from "@/types";
 import { setCatalogo } from "@/lib/plantillas";
 import { useAppStore } from "@/store/useAppStore";
 import { hayFirebase } from "@/store/useCuenta";
@@ -11,17 +11,20 @@ import { hayFirebase } from "@/store/useCuenta";
 
 interface CatalogoState {
   planes: PlanCatalogo[];
+  universidades: Universidad[];
   estado: "inicial" | "cargando" | "listo" | "error";
   error: string | null;
 }
 
 export const useCatalogo = create<CatalogoState>()(
   persist(
-    () => ({ planes: [] as PlanCatalogo[], estado: "inicial", error: null }) as CatalogoState,
+    () =>
+      ({ planes: [], universidades: [], estado: "inicial", error: null }) as CatalogoState,
     {
       name: "unigram-catalogo",
-      version: 1,
-      partialize: (s) => ({ planes: s.planes }),
+      version: 2,
+      migrate: (p) => ({ universidades: [], ...(p as object) }) as unknown as CatalogoState,
+      partialize: (s) => ({ planes: s.planes, universidades: s.universidades }),
     },
   ),
 );
@@ -45,9 +48,10 @@ export async function recargarCatalogo(): Promise<void> {
   useCatalogo.setState({ estado: "cargando", error: null });
   try {
     const m = await modulo();
-    const planes = await m.cargarPlanes();
+    const [planes, universidades] = await Promise.all([m.cargarPlanes(), m.cargarUniversidades()]);
     planes.sort((a, b) => a.nombre.localeCompare(b.nombre));
-    useCatalogo.setState({ planes, estado: "listo" });
+    universidades.sort((a, b) => a.nombre.localeCompare(b.nombre));
+    useCatalogo.setState({ planes, universidades, estado: "listo" });
   } catch (e) {
     useCatalogo.setState({ estado: "error", error: String(e) });
   }
@@ -80,6 +84,44 @@ export async function borrarPlanCatalogo(id: string): Promise<void> {
   const m = await modulo();
   await m.borrarPlan(id);
   useCatalogo.setState((s) => ({ planes: s.planes.filter((p) => p.id !== id) }));
+}
+
+export async function moverPlanCatalogo(
+  id: string,
+  datos: Pick<PlanCatalogo, "universidadId" | "universidad" | "facultad">,
+): Promise<void> {
+  const m = await modulo();
+  await m.moverPlan(id, datos);
+  useCatalogo.setState((s) => ({
+    planes: s.planes.map((p) => (p.id === id ? { ...p, ...datos } : p)),
+  }));
+}
+
+export async function guardarUniversidad(u: Universidad): Promise<void> {
+  const m = await modulo();
+  await m.guardarUniversidad(u);
+  useCatalogo.setState((s) => ({
+    universidades: [...s.universidades.filter((x) => x.id !== u.id), u].sort((a, b) =>
+      a.nombre.localeCompare(b.nombre),
+    ),
+  }));
+}
+
+export async function borrarUniversidad(id: string): Promise<void> {
+  const m = await modulo();
+  await m.borrarUniversidad(id);
+  useCatalogo.setState((s) => ({ universidades: s.universidades.filter((u) => u.id !== id) }));
+}
+
+/**
+ * Universidad a la que pertenece un plan: por id o, en planes publicados antes
+ * de existir las universidades, por nombre.
+ */
+export function universidadDe(p: PlanCatalogo, universidades: Universidad[]): Universidad | undefined {
+  return (
+    universidades.find((u) => u.id === p.universidadId) ??
+    universidades.find((u) => u.nombre.trim().toLowerCase() === p.universidad.trim().toLowerCase())
+  );
 }
 
 /** ¿Esta carrera está en el catálogo compartido? */

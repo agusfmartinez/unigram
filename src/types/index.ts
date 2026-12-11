@@ -121,9 +121,20 @@ export interface PlanCatalogo {
   nombre: string;
   codigo: string;
   version: string;
-  universidad: string;
+  /** Id en `universidades`. Opcional: los planes publicados antes no lo tienen. */
+  universidadId?: string;
+  universidad: string; // nombre, copiado de la universidad para mostrar
   facultad: string;
   materias: Materia[];
   correlatividades: Record<string, string[]>;
   actualizadoEn: string; // ISO
+}
+
+/** Universidad del catálogo (Firestore `universidades/{id}`), la carga el admin. */
+export interface Universidad {
+  id: string; // slug de la sigla o del nombre: "unahur"
+  nombre: string;
+  sigla: string;
+  /** Facultades, institutos o departamentos donde se agrupan sus carreras. */
+  facultades: string[];
 }

@@ -36,8 +36,8 @@ import { parsePlanEstudios } from "@/lib/parsers/parsePlanEstudios";
 import { parseHistoriaAcademica } from "@/lib/parsers/parseHistoriaAcademica";
 import { parseOferta } from "@/lib/parsers/parseOferta";
 import { useAppStore, useHasData, type ResumenImportHistoria } from "@/store/useAppStore";
-import { plantillas } from "@/lib/plantillas";
-import { useCatalogo } from "@/store/useCatalogo";
+import { planACarrera } from "@/lib/plantillas";
+import { universidadDe, useCatalogo } from "@/store/useCatalogo";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { EstadoIcono } from "@/components/cuenta/CuentaBoton";
 import { entrar, hayFirebase, salir, useCuenta } from "@/store/useCuenta";
@@ -86,14 +86,26 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const [resumen, setResumen] = useState<ResumenImportHistoria | null>(null);
 
-  // Agregar carrera: desplegable (planes precargados + importar XLS).
+  // Agregar carrera: universidad → plan del catálogo (o importar XLS).
   const [agregando, setAgregando] = useState(false);
   const [showPlanImport, setShowPlanImport] = useState(false);
-  // Se suscribe al catálogo para re-renderizar cuando llega de Firestore.
-  useCatalogo((s) => s.planes);
-  const todosLosPlanes = plantillas();
-  const planesDisponibles = todosLosPlanes.filter(
-    (p) => !carreras.some((c) => c.id === p.id),
+  const planesCatalogo = useCatalogo((s) => s.planes);
+  const universidades = useCatalogo((s) => s.universidades);
+  // Grupo de cada plan: su universidad del catálogo o, si no tiene, el nombre.
+  const grupoDe = (p: (typeof planesCatalogo)[number]) =>
+    universidadDe(p, universidades)?.id ?? `n:${p.universidad}`;
+  const grupos = [
+    ...new Map(
+      planesCatalogo.map((p) => {
+        const u = universidadDe(p, universidades);
+        return [grupoDe(p), u ? (u.sigla ? `${u.nombre} (${u.sigla})` : u.nombre) : p.universidad];
+      }),
+    ),
+  ].sort((a, b) => a[1].localeCompare(b[1]));
+  const [uniElegida, setUniElegida] = useState("");
+  const grupoSel = grupos.length === 1 ? grupos[0][0] : uniElegida;
+  const planesDisponibles = planesCatalogo.filter(
+    (p) => grupoDe(p) === grupoSel && !carreras.some((c) => c.id === p.id),
   );
 
   const elegirPlan = (value: string) => {
@@ -102,9 +114,9 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
       setAgregando(false);
       return;
     }
-    const plan = todosLosPlanes.find((p) => p.id === value);
+    const plan = planesCatalogo.find((p) => p.id === value);
     if (plan) {
-      loadSeedPlan(plan);
+      loadSeedPlan(planACarrera(plan));
       setAgregando(false);
       setShowPlanImport(false);
     }
@@ -317,17 +329,35 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
 
           {mostrarSelector ? (
             <div className="space-y-2">
-              <Select value="" onValueChange={elegirPlan}>
+              {grupos.length > 1 && (
+                <Select value={uniElegida} onValueChange={setUniElegida}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Elegí tu universidad…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {grupos.map(([id, label]) => (
+                      <SelectItem key={id} value={id}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              {grupos.length === 1 && (
+                <p className="text-xs text-muted-foreground">{grupos[0][1]}</p>
+              )}
+              <Select value="" onValueChange={elegirPlan} disabled={grupos.length > 1 && !uniElegida}>
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Elegí un plan de estudios…" />
+                  <SelectValue placeholder="Elegí tu carrera…" />
                 </SelectTrigger>
                 <SelectContent>
                   {planesDisponibles.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.nombre} · {p.version}
+                      {p.facultad ? ` — ${p.facultad}` : ""}
                     </SelectItem>
                   ))}
-                  <SelectItem value="__xls__">Importar plan de estudio (XLS)…</SelectItem>
+                  <SelectItem value="__xls__">Mi carrera no está: importar plan (XLS)…</SelectItem>
                 </SelectContent>
               </Select>
               {carreras.length > 0 && (

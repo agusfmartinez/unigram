@@ -1,12 +1,13 @@
 // Catálogo compartido de planes de estudio en Firestore. Se carga con import()
 // dinámico desde `@/store/useCatalogo`.
 //
+//   universidades/{id} → Universidad (lectura pública, escritura solo admin)
 //   planes/{id} → PlanCatalogo   (lectura pública, escritura solo admin)
 //   admins/{uid} → {}            (se crea a mano en la consola de Firebase)
 
 import { collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import type { PlanCatalogo } from "@/types";
+import type { PlanCatalogo, Universidad } from "@/types";
 
 export async function cargarPlanes(): Promise<PlanCatalogo[]> {
   const snap = await getDocs(collection(db, "planes"));
@@ -27,4 +28,25 @@ export async function guardarCorrelativas(
 
 export async function borrarPlan(id: string): Promise<void> {
   await deleteDoc(doc(db, "planes", id));
+}
+
+/** Cambia a qué universidad y facultad pertenece un plan. */
+export async function moverPlan(
+  id: string,
+  datos: Pick<PlanCatalogo, "universidadId" | "universidad" | "facultad">,
+): Promise<void> {
+  await updateDoc(doc(db, "planes", id), datos);
+}
+
+export async function cargarUniversidades(): Promise<Universidad[]> {
+  const snap = await getDocs(collection(db, "universidades"));
+  return snap.docs.map((d) => ({ ...(d.data() as Universidad), id: d.id }));
+}
+
+export async function guardarUniversidad(u: Universidad): Promise<void> {
+  await setDoc(doc(db, "universidades", u.id), u);
+}
+
+export async function borrarUniversidad(id: string): Promise<void> {
+  await deleteDoc(doc(db, "universidades", id));
 }

@@ -9,8 +9,6 @@ import type {
   MateriaOferta,
   PlanParseResult,
 } from "@/types";
-import { seedCorrelatividades } from "@/lib/correlatividades";
-import { SEED_CARRERA } from "@/data/seedCarrera";
 import { canonCorrelativas, planCatalogo, plantilla } from "@/lib/plantillas";
 import { categoriaAcaDe } from "@/lib/creditos";
 import { estaAprobada } from "@/lib/estado";
@@ -276,7 +274,6 @@ interface AppState {
   /** Última modificación de datos (ISO). Para sincronizar con Drive por fecha. */
   updatedAt: string;
 
-  loadSeed: () => "loaded" | "exists";
   loadSeedPlan: (plan: Carrera) => "loaded" | "exists";
   setFocusMateria: (codigo: string | null) => void;
   setAlumno: (alumno: Alumno | null) => void;
@@ -326,9 +323,6 @@ export const useAppStore = create<AppState>()(
 
       setFocusMateria: (codigo) => set({ focusMateria: codigo }),
 
-      /** Carga la plantilla de la Licenciatura (si no está ya) y la activa. */
-      loadSeed: () => get().loadSeedPlan(SEED_CARRERA),
-
       /** Carga un plan precargado del catálogo (si no está ya) y lo activa. */
       loadSeedPlan: (plan) => {
         const { carreras, historia } = get();
@@ -374,7 +368,7 @@ export const useAppStore = create<AppState>()(
           correlatividades:
             planCatalogo(id)?.correlatividades ??
             existe?.correlatividades ??
-            seedCorrelatividades(base.nombre, base.codigo),
+            {},
           cursadas: prunearCursadas(materias, existe?.cursadas ?? {}),
           importadaEn: new Date().toISOString(),
           materias,
