@@ -23,6 +23,20 @@ import type { ComisionOferta, EscenarioSim, Franja, Materia } from "@/types";
 
 const DIAS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const DIAS_CORTOS = ["", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+type TurnoFiltro = "todos" | "m" | "t" | "n";
+
+/** Turno de la comisión: el de la planilla; si no trae, por la hora de inicio. */
+function turnoDe(c: ComisionOferta): "m" | "t" | "n" | null {
+  const t = c.turno.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+  if (t.startsWith("m")) return "m";
+  if (t.startsWith("t")) return "t";
+  if (t.startsWith("n")) return "n";
+  const inicio = c.franjas.map((f) => f.inicio).sort()[0];
+  if (!inicio) return null;
+  const h = Number(inicio.split(":")[0]);
+  return h < 13 ? "m" : h < 18 ? "t" : "n";
+}
+
 const COLORES = [
   "var(--primary)",
   "var(--chart-blue)",
@@ -83,6 +97,7 @@ export function Oferta() {
   const [busqueda, setBusqueda] = useState("");
   const [soloCursables, setSoloCursables] = useState(true);
   const [suponerEnCurso, setSuponerEnCurso] = useState(true);
+  const [turno, setTurno] = useState<TurnoFiltro>("todos");
   const [activoId, setActivoId] = useState("a");
 
   const escenarios = (oferta && carrera?.simulaciones?.[oferta.id]) || [ESCENARIO_INICIAL];
@@ -139,11 +154,23 @@ export function Oferta() {
   }, [oferta, materiaPorCodigo, faltantesDe]);
 
   const q = busqueda.trim().toLowerCase();
-  const visibles = materias.filter(
-    (x) =>
-      (!soloCursables || x.faltan.length === 0 || activo.seleccion[x.materia.codigo]) &&
-      (!q || x.materia.nombre.toLowerCase().includes(q) || x.materia.codigo.toLowerCase().includes(q)),
-  );
+  const visibles = materias
+    .map((x) =>
+      turno === "todos"
+        ? x
+        : {
+            ...x,
+            comisiones: x.comisiones.filter(
+              (c) => turnoDe(c) === turno || activo.seleccion[x.materia.codigo] === c.comision,
+            ),
+          },
+    )
+    .filter(
+      (x) =>
+        x.comisiones.length > 0 &&
+        (!soloCursables || x.faltan.length === 0 || activo.seleccion[x.materia.codigo]) &&
+        (!q || x.materia.nombre.toLowerCase().includes(q) || x.materia.codigo.toLowerCase().includes(q)),
+    );
   const principales = visibles.filter((x) => x.materia.esPrincipal);
   const electivas = visibles.filter((x) => !x.materia.esPrincipal);
 
@@ -415,6 +442,17 @@ export function Oferta() {
                   </button>
                 ))}
               </div>
+              <Select value={turno} onValueChange={(v) => setTurno(v as TurnoFiltro)}>
+                <SelectTrigger size="sm" className="w-36" aria-label="Turno">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos los turnos</SelectItem>
+                  <SelectItem value="m">Mañana</SelectItem>
+                  <SelectItem value="t">Tarde</SelectItem>
+                  <SelectItem value="n">Noche</SelectItem>
+                </SelectContent>
+              </Select>
               <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                 <input
                   type="checkbox"
@@ -429,7 +467,9 @@ export function Oferta() {
           <CardContent className="max-h-[70vh] overflow-y-auto">
             {visibles.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
-                {soloCursables
+                {turno !== "todos"
+                  ? "No hay materias con comisiones en ese turno."
+                  : soloCursables
                   ? "No hay materias ofertadas que puedas cursar con lo que tenés aprobado."
                   : "No hay materias que coincidan."}
               </p>
