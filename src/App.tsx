@@ -19,11 +19,13 @@ import { useCuenta } from "@/store/useCuenta";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { ConflictoSync } from "@/components/cuenta/ConflictoSync";
 import { useActiveCarrera, useHasData } from "@/store/useAppStore";
+import { useEsUnahur } from "@/store/useCatalogo";
 
 export default function App() {
   const hasData = useHasData();
   const carreraActiva = useActiveCarrera();
   const esAdmin = useCuenta((s) => s.esAdmin);
+  const esUnahur = useEsUnahur();
   const [page, setPage] = useState<PageId>("importar");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -36,6 +38,12 @@ export default function App() {
     setPage(hasData ? "dashboard" : "importar");
     setBooted(true);
   }, [booted, hasData]);
+
+  // Créditos y simulador son solo de la UNAHUR: si la carrera activa es de
+  // otra universidad, volver al dashboard.
+  useEffect(() => {
+    if (!esUnahur && (page === "creditos" || page === "oferta")) setPage("dashboard");
+  }, [esUnahur, page]);
 
   // Resetear scroll al cambiar de página.
   useEffect(() => {
@@ -56,7 +64,7 @@ export default function App() {
       case "plan":
         return <PlanEstudios />;
       case "creditos":
-        return <Creditos />;
+        return esUnahur ? <Creditos /> : <Dashboard onNavigate={navigate} />;
       case "historia":
         return <HistoriaAcademica />;
       case "correlatividades":
@@ -64,7 +72,7 @@ export default function App() {
       case "calendario":
         return <Calendario />;
       case "oferta":
-        return <Oferta />;
+        return esUnahur ? <Oferta /> : <Dashboard onNavigate={navigate} />;
       case "importar":
         return <Importar onNavigate={navigate} />;
       case "admin":

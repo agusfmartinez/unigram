@@ -28,16 +28,18 @@ export interface NavItem {
   section: "carrera" | "herramientas" | "admin";
   /** Solo visible para usuarios con rol admin. */
   soloAdmin?: boolean;
+  /** Solo para carreras de la UNAHUR (créditos, oferta de comisiones). */
+  soloUnahur?: boolean;
 }
 
 export const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "carrera" },
   { id: "plan", label: "Plan de Estudios", icon: ListChecks, section: "carrera" },
-  { id: "creditos", label: "Créditos y electivas", icon: Award, section: "carrera" },
+  { id: "creditos", label: "Créditos y electivas", icon: Award, section: "carrera", soloUnahur: true },
   { id: "historia", label: "Historia Académica", icon: History, section: "carrera" },
   { id: "correlatividades", label: "Correlatividades", icon: Network, section: "carrera" },
   { id: "calendario", label: "Calendario", icon: CalendarRange, section: "carrera" },
-  { id: "oferta", label: "Simulador de inscripción", icon: CalendarDays, section: "herramientas" },
+  { id: "oferta", label: "Simulador de inscripción", icon: CalendarDays, section: "herramientas", soloUnahur: true },
   { id: "admin", label: "Catálogo de planes", icon: ShieldCheck, section: "admin", soloAdmin: true },
 ];
 

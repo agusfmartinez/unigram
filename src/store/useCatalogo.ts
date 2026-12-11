@@ -157,3 +157,21 @@ export function universidadDe(p: PlanCatalogo, universidades: Universidad[]): Un
 /** ¿Esta carrera está en el catálogo compartido? */
 export const useEnCatalogo = (carreraId: string | undefined): boolean =>
   useCatalogo((s) => !!carreraId && s.planes.some((p) => p.id === carreraId));
+
+/**
+ * ¿La carrera activa es de la UNAHUR? Créditos/electivas y el simulador de
+ * inscripción solo existen para esa universidad (por ahora).
+ */
+export function useEsUnahur(): boolean {
+  const carrera = useAppStore((s) => s.carreras.find((c) => c.id === s.carreraActivaId) ?? null);
+  const planes = useCatalogo((s) => s.planes);
+  const universidades = useCatalogo((s) => s.universidades);
+  if (!carrera) return false;
+  const plan = planes.find((p) => p.id === carrera.id);
+  const uni = plan ? universidadDe(plan, universidades) : undefined;
+  const texto = [uni?.id, uni?.sigla, uni?.nombre, plan?.universidad, carrera.universidad]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return texto.includes("unahur") || texto.includes("hurlingham");
+}
