@@ -232,7 +232,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   return (
     <div className="space-y-6">
       {/* Perfil: datos del alumno + cuenta */}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
       {/* 1) Datos del alumno (el XLS de historia no los trae) */}
       <Card>
         <CardContent className="space-y-3">
@@ -404,21 +404,20 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         <DropZone
           tipo="historia"
           label="Historia académica"
-          desc="Reportes → Historia académica → XLS"
           icon={BarChart3}
           loading={loading.historia}
           done={done.historia}
           onFile={handleFile}
         />
-      </div>
-      {/* 4) Cómo exportar del SIU */}
-      <div className="rounded-xl bg-card px-4 py-3 text-sm ring-1 ring-border">
-        <strong className="font-semibold">¿Cómo exportar desde SIU Guaraní?</strong>
-        <ol className="mt-1 list-inside list-decimal text-muted-foreground">
-          <li>Ingresá a tu SIU Guaraní → Reportes / Mis datos académicos</li>
-          <li>Plan de estudios → Exportar a Excel (XLS)</li>
-          <li>Historia académica → Exportar a Excel (XLS)</li>
-        </ol>
+        {/* 4) Cómo exportar del SIU */}
+        <div className="flex flex-col justify-center rounded-xl bg-card px-5 py-4 text-sm ring-1 ring-border">
+          <strong className="font-semibold">¿Cómo exportar desde SIU Guaraní?</strong>
+          <ol className="mt-1 list-inside list-decimal text-muted-foreground">
+            <li>Ingresá a tu SIU Guaraní → Reportes / Mis datos académicos</li>
+            <li>Plan de estudios → Exportar a Excel (XLS)</li>
+            <li>Historia académica → Exportar a Excel (XLS)</li>
+          </ol>
+        </div>
       </div>
       </section>
 
@@ -585,7 +584,7 @@ function GrupoResumen({
 interface DropZoneProps {
   tipo: Tipo;
   label: string;
-  desc: string;
+  desc?: string;
   icon: typeof FileText;
   loading: boolean;
   done: boolean;
@@ -629,9 +628,11 @@ function DropZone({ tipo, label, desc, icon: Icon, loading, done, onFile }: Drop
         )}
       </div>
       <div className="text-sm font-semibold">{done ? `${label} cargado` : label}</div>
-      <div className="mt-1 text-xs text-muted-foreground">
-        {done ? "Procesado · Clic para reemplazar" : desc}
-      </div>
+      {(done || desc) && (
+        <div className="mt-1 text-xs text-muted-foreground">
+          {done ? "Procesado · Clic para reemplazar" : desc}
+        </div>
+      )}
       {!done && !loading && (
         <Badge variant="secondary" className="mt-3">
           Seleccionar archivo
