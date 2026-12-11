@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   FileText,
   BarChart3,
-  CalendarDays,
   Trash2,
   Download,
   Upload,
@@ -411,17 +410,6 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           done={done.historia}
           onFile={handleFile}
         />
-        {import.meta.env.DEV && (
-          <DropZone
-            tipo="oferta"
-            label="Oferta de materias"
-            desc="XLS con la oferta del cuatrimestre"
-            icon={CalendarDays}
-            loading={loading.oferta}
-            done={done.oferta}
-            onFile={handleFile}
-          />
-        )}
       </div>
       {/* 4) Cómo exportar del SIU */}
       <div className="rounded-xl bg-card px-4 py-3 text-sm ring-1 ring-border">
@@ -430,7 +418,6 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           <li>Ingresá a tu SIU Guaraní → Reportes / Mis datos académicos</li>
           <li>Plan de estudios → Exportar a Excel (XLS)</li>
           <li>Historia académica → Exportar a Excel (XLS)</li>
-          <li>(Opcional) Pedí a tu facultad el XLS de oferta del cuatrimestre</li>
         </ol>
       </div>
       </section>
