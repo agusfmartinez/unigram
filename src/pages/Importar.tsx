@@ -103,7 +103,8 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     ),
   ].sort((a, b) => a[1].localeCompare(b[1]));
   const [uniElegida, setUniElegida] = useState("");
-  const grupoSel = grupos.length === 1 ? grupos[0][0] : uniElegida;
+  // Con una sola universidad queda elegida de entrada (igual se ve el selector).
+  const grupoSel = uniElegida || (grupos.length === 1 ? grupos[0][0] : "");
   const planesDisponibles = planesCatalogo.filter(
     (p) => grupoDe(p) === grupoSel && !carreras.some((c) => c.id === p.id),
   );
@@ -329,37 +330,46 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
 
           {mostrarSelector ? (
             <div className="space-y-2">
-              {grupos.length > 1 && (
-                <Select value={uniElegida} onValueChange={setUniElegida}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Elegí tu universidad…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {grupos.map(([id, label]) => (
-                      <SelectItem key={id} value={id}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-              {grupos.length === 1 && (
-                <p className="text-xs text-muted-foreground">{grupos[0][1]}</p>
-              )}
-              <Select value="" onValueChange={elegirPlan} disabled={grupos.length > 1 && !uniElegida}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Elegí tu carrera…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {planesDisponibles.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.nombre} · {p.version}
-                      {p.facultad ? ` — ${p.facultad}` : ""}
-                    </SelectItem>
-                  ))}
-                  <SelectItem value="__xls__">Mi carrera no está: importar plan (XLS)…</SelectItem>
-                </SelectContent>
-              </Select>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Universidad</Label>
+                  <Select value={grupoSel} onValueChange={setUniElegida} disabled={grupos.length === 0}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue
+                        placeholder={grupos.length === 0 ? "No hay universidades cargadas" : "Elegí tu universidad…"}
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {grupos.map(([id, label]) => (
+                        <SelectItem key={id} value={id}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Carrera</Label>
+                  <Select
+                    value=""
+                    onValueChange={elegirPlan}
+                    disabled={grupos.length > 0 && !grupoSel}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Elegí tu carrera…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {planesDisponibles.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.nombre} · {p.version}
+                          {p.facultad ? ` — ${p.facultad}` : ""}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="__xls__">Mi carrera no está: importar plan (XLS)…</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
               {carreras.length > 0 && (
                 <Button
                   variant="ghost"
