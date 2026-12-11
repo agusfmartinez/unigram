@@ -3,11 +3,12 @@
 //
 //   universidades/{id} → Universidad (lectura pública, escritura solo admin)
 //   planes/{id} → PlanCatalogo   (lectura pública, escritura solo admin)
+//   ofertas/{id} → OfertaCatalogo (lectura pública, escritura solo admin)
 //   admins/{uid} → {}            (se crea a mano en la consola de Firebase)
 
 import { collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import type { PlanCatalogo, Universidad } from "@/types";
+import type { OfertaCatalogo, PlanCatalogo, Universidad } from "@/types";
 
 export async function cargarPlanes(): Promise<PlanCatalogo[]> {
   const snap = await getDocs(collection(db, "planes"));
@@ -36,6 +37,19 @@ export async function moverPlan(
   datos: Pick<PlanCatalogo, "universidadId" | "universidad" | "facultad">,
 ): Promise<void> {
   await updateDoc(doc(db, "planes", id), datos);
+}
+
+export async function cargarOfertas(): Promise<OfertaCatalogo[]> {
+  const snap = await getDocs(collection(db, "ofertas"));
+  return snap.docs.map((d) => ({ ...(d.data() as OfertaCatalogo), id: d.id }));
+}
+
+export async function publicarOferta(o: OfertaCatalogo): Promise<void> {
+  await setDoc(doc(db, "ofertas", o.id), o);
+}
+
+export async function borrarOferta(id: string): Promise<void> {
+  await deleteDoc(doc(db, "ofertas", id));
 }
 
 export async function cargarUniversidades(): Promise<Universidad[]> {

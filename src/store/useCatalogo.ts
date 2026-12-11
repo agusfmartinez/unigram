@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { PlanCatalogo, Universidad } from "@/types";
+import type { OfertaCatalogo, PlanCatalogo, Universidad } from "@/types";
 import { setCatalogo } from "@/lib/plantillas";
 import { useAppStore } from "@/store/useAppStore";
 import { hayFirebase } from "@/store/useCuenta";
@@ -12,6 +12,7 @@ import { hayFirebase } from "@/store/useCuenta";
 interface CatalogoState {
   planes: PlanCatalogo[];
   universidades: Universidad[];
+  ofertas: OfertaCatalogo[];
   estado: "inicial" | "cargando" | "listo" | "error";
   error: string | null;
 }
@@ -19,12 +20,13 @@ interface CatalogoState {
 export const useCatalogo = create<CatalogoState>()(
   persist(
     () =>
-      ({ planes: [], universidades: [], estado: "inicial", error: null }) as CatalogoState,
+      ({ planes: [], universidades: [], ofertas: [], estado: "inicial", error: null }) as CatalogoState,
     {
       name: "unigram-catalogo",
-      version: 2,
-      migrate: (p) => ({ universidades: [], ...(p as object) }) as unknown as CatalogoState,
-      partialize: (s) => ({ planes: s.planes, universidades: s.universidades }),
+      version: 3,
+      migrate: (p) =>
+        ({ universidades: [], ofertas: [], ...(p as object) }) as unknown as CatalogoState,
+      partialize: (s) => ({ planes: s.planes, universidades: s.universidades, ofertas: s.ofertas }),
     },
   ),
 );
@@ -48,10 +50,14 @@ export async function recargarCatalogo(): Promise<void> {
   useCatalogo.setState({ estado: "cargando", error: null });
   try {
     const m = await modulo();
-    const [planes, universidades] = await Promise.all([m.cargarPlanes(), m.cargarUniversidades()]);
+    const [planes, universidades, ofertas] = await Promise.all([
+      m.cargarPlanes(),
+      m.cargarUniversidades(),
+      m.cargarOfertas(),
+    ]);
     planes.sort((a, b) => a.nombre.localeCompare(b.nombre));
     universidades.sort((a, b) => a.nombre.localeCompare(b.nombre));
-    useCatalogo.setState({ planes, universidades, estado: "listo" });
+    useCatalogo.setState({ planes, universidades, ofertas, estado: "listo" });
   } catch (e) {
     useCatalogo.setState({ estado: "error", error: String(e) });
   }
@@ -112,6 +118,30 @@ export async function borrarUniversidad(id: string): Promise<void> {
   await m.borrarUniversidad(id);
   useCatalogo.setState((s) => ({ universidades: s.universidades.filter((u) => u.id !== id) }));
 }
+
+export async function publicarOferta(o: OfertaCatalogo): Promise<void> {
+  const m = await modulo();
+  await m.publicarOferta(o);
+  useCatalogo.setState((s) => ({ ofertas: [...s.ofertas.filter((x) => x.id !== o.id), o] }));
+}
+
+export async function borrarOferta(id: string): Promise<void> {
+  const m = await modulo();
+  await m.borrarOferta(id);
+  useCatalogo.setState((s) => ({ ofertas: s.ofertas.filter((o) => o.id !== id) }));
+}
+
+/** "2026-1C" → "1er cuatrimestre 2026". */
+export const nombreCuatrimestre = (c: string) => {
+  const [anio, q] = c.split("-");
+  return `${q === "1C" ? "1er" : "2do"} cuatrimestre ${anio}`;
+};
+
+/** Ofertas de un plan, la más reciente primero. */
+export const ofertasDePlan = (ofertas: OfertaCatalogo[], planId: string | undefined) =>
+  ofertas
+    .filter((o) => o.planId === planId)
+    .sort((a, b) => b.cuatrimestre.localeCompare(a.cuatrimestre));
 
 /**
  * Universidad a la que pertenece un plan: por id o, en planes publicados antes

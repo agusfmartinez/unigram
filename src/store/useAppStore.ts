@@ -5,6 +5,7 @@ import type {
   Carrera,
   Cursada,
   EntradaHistoria,
+  EscenarioSim,
   Materia,
   MateriaOferta,
   PlanParseResult,
@@ -285,6 +286,8 @@ interface AppState {
   updateCursada: (carreraId: string, materiaId: string, patch: Partial<Cursada>) => void;
   updateCuatrimestre: (carreraId: string, inicio?: string, fin?: string) => void;
   updateCorrelatividades: (carreraId: string, map: Record<string, string[]>) => void;
+  /** Guarda los escenarios del simulador de una oferta. */
+  setSimulaciones: (carreraId: string, ofertaId: string, escenarios: EscenarioSim[]) => void;
   /** Aplica el catálogo de planes (recién cargado) a las carreras del usuario. */
   aplicarCatalogo: () => void;
   removeCarrera: (id: string) => void;
@@ -451,6 +454,14 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           carreras: s.carreras.map((c) =>
             c.id === cid ? { ...c, correlatividades: map } : c,
+          ),
+          updatedAt: new Date().toISOString(),
+        })),
+
+      setSimulaciones: (cid, ofertaId, escenarios) =>
+        set((s) => ({
+          carreras: s.carreras.map((c) =>
+            c.id === cid ? { ...c, simulaciones: { ...c.simulaciones, [ofertaId]: escenarios } } : c,
           ),
           updatedAt: new Date().toISOString(),
         })),

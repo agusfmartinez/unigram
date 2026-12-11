@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { CalendarDays, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,7 +31,17 @@ import { carreraAPlan } from "@/lib/plantillas";
 import { parsePlanEstudios } from "@/lib/parsers/parsePlanEstudios";
 import { carreraId } from "@/store/useAppStore";
 import {
+  cuatrimestreDeNombre,
+  leerHojas,
+  parseComisiones,
+  type ResultadoOferta,
+} from "@/lib/parsers/parseOfertaComisiones";
+import {
+  borrarOferta,
   borrarPlanCatalogo,
+  nombreCuatrimestre,
+  ofertasDePlan,
+  publicarOferta,
   borrarUniversidad,
   guardarUniversidad,
   moverPlanCatalogo,
@@ -40,7 +50,7 @@ import {
   universidadDe,
   useCatalogo,
 } from "@/store/useCatalogo";
-import type { Carrera, PlanCatalogo, Universidad } from "@/types";
+import type { Carrera, OfertaCatalogo, PlanCatalogo, Universidad } from "@/types";
 
 const slug = (s: string) =>
   s
@@ -64,6 +74,8 @@ export function Admin() {
   const errorCatalogo = useCatalogo((s) => s.error);
   const [borrando, setBorrando] = useState<PlanCatalogo | null>(null);
   const [moviendo, setMoviendo] = useState<PlanCatalogo | null>(null);
+  const [ofertasDe, setOfertasDe] = useState<PlanCatalogo | null>(null);
+  const ofertas = useCatalogo((s) => s.ofertas);
   const [editandoUni, setEditandoUni] = useState<Universidad | "nueva" | null>(null);
   const [subiendoPara, setSubiendoPara] = useState<string>("");
   const [aPublicar, setAPublicar] = useState<{ carrera: Carrera; uniId: string } | null>(null);
@@ -138,6 +150,7 @@ export function Admin() {
               <TableHead>Facultad</TableHead>
               <TableHead className="text-right">Materias</TableHead>
               <TableHead className="text-right">Con correlativas</TableHead>
+              <TableHead>Oferta</TableHead>
               <TableHead>Actualizado</TableHead>
               <TableHead className="w-20" />
             </TableRow>
@@ -159,6 +172,15 @@ export function Admin() {
                   </span>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{contarCorrelativas(p)}</TableCell>
+                <TableCell>
+                  <Button variant="outline" size="sm" onClick={() => setOfertasDe(p)}>
+                    <CalendarDays className="size-3.5" />
+                    {(() => {
+                      const os = ofertasDePlan(ofertas, p.id);
+                      return os.length === 0 ? "Cargar" : os[0].cuatrimestre.replace("-", " ");
+                    })()}
+                  </Button>
+                </TableCell>
                 <TableCell className="tabular-nums">{fecha(p.actualizadoEn)}</TableCell>
                 <TableCell>
                   <div className="flex justify-end">
@@ -300,6 +322,7 @@ export function Admin() {
         onPublicado={(t) => setAviso(t)}
       />
       <MoverPlan plan={moviendo} onClose={() => setMoviendo(null)} />
+      <OfertasPlan plan={ofertasDe} onClose={() => setOfertasDe(null)} />
       <EditarUniversidad valor={editandoUni} onClose={() => setEditandoUni(null)} />
 
       <Dialog open={borrando != null} onOpenChange={(o) => !o && setBorrando(null)}>
@@ -648,6 +671,231 @@ function EditarUniversidad({
             {ocupado ? "Guardando…" : "Guardar"}
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Ofertas (comisiones y horarios por cuatrimestre) de un plan. */
+function OfertasPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: () => void }) {
+  const ofertas = useCatalogo((s) => s.ofertas);
+  const lista = ofertasDePlan(ofertas, plan?.id);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [hojas, setHojas] = useState<{ nombre: string; r: ResultadoOferta; enPlan: number }[]>([]);
+  const [hoja, setHoja] = useState("");
+  // Por defecto, el próximo cuatrimestre: oct–mar → 1C (del año que viene si es
+  // fin de año), abr–sep → 2C. Si la hoja lo dice en el nombre, manda la hoja.
+  const hoy = new Date();
+  const [anio, setAnio] = useState(String(hoy.getFullYear() + (hoy.getMonth() >= 9 ? 1 : 0)));
+  const [q, setQ] = useState<"1C" | "2C">(
+    hoy.getMonth() >= 3 && hoy.getMonth() < 9 ? "2C" : "1C",
+  );
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [verProblemas, setVerProblemas] = useState(false);
+
+  useEffect(() => {
+    setHojas([]);
+    setHoja("");
+    setError(null);
+  }, [plan]);
+
+  const codigosPlan = new Set(plan?.materias.map((m) => m.codigo) ?? []);
+
+  const elegirHoja = (nombre: string) => {
+    setHoja(nombre);
+    const c = cuatrimestreDeNombre(nombre);
+    if (c) {
+      const [a, qq] = c.split("-");
+      setAnio(a);
+      setQ(qq as "1C" | "2C");
+    }
+  };
+
+  const leer = async (file: File) => {
+    setError(null);
+    try {
+      const hs = (await leerHojas(file)).map((h) => {
+        const r = parseComisiones(h.filas);
+        return { nombre: h.nombre, r, enPlan: r.comisiones.filter((c) => codigosPlan.has(c.codigo)).length };
+      });
+      const validas = hs.filter((h) => h.r.comisiones.length > 0);
+      if (validas.length === 0) throw new Error(hs[0]?.r.problemas[0] ?? "no se encontraron comisiones");
+      setHojas(validas);
+      // Por defecto, la hoja que más comisiones del plan trae.
+      elegirHoja([...validas].sort((a, b) => b.enPlan - a.enPlan)[0].nombre);
+    } catch (e) {
+      setError("No se pudo leer el Excel: " + (e as Error).message);
+    }
+  };
+
+  const sel = hojas.find((h) => h.nombre === hoja);
+  const cuatrimestre = `${anio}-${q}`;
+  const existe = lista.some((o) => o.cuatrimestre === cuatrimestre);
+
+  const publicar = async () => {
+    if (!plan || !sel || !/^20\d\d$/.test(anio)) return;
+    setOcupado(true);
+    setError(null);
+    try {
+      const o: OfertaCatalogo = {
+        id: `${plan.id}__${cuatrimestre}`,
+        planId: plan.id,
+        cuatrimestre,
+        comisiones: sel.r.comisiones,
+        publicadoEn: new Date().toISOString(),
+      };
+      await publicarOferta(o);
+      setHojas([]);
+      setHoja("");
+    } catch (e) {
+      setError("No se pudo publicar: " + (e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const borrar = async (o: OfertaCatalogo) => {
+    setError(null);
+    try {
+      await borrarOferta(o.id);
+    } catch (e) {
+      setError("No se pudo borrar: " + (e as Error).message);
+    }
+  };
+
+  const materias = (o: OfertaCatalogo) => new Set(o.comisiones.map((c) => c.codigo)).size;
+
+  return (
+    <Dialog open={plan != null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Oferta de {plan?.nombre}</DialogTitle>
+          <DialogDescription>
+            Comisiones y horarios por cuatrimestre. Los usuarios los ven en el simulador de
+            inscripción.
+          </DialogDescription>
+        </DialogHeader>
+
+        {lista.length > 0 && (
+          <ul className="divide-y rounded-lg ring-1 ring-border">
+            {lista.map((o) => (
+              <li key={o.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <div>
+                  <div className="font-medium">{nombreCuatrimestre(o.cuatrimestre)}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {materias(o)} materias · {o.comisiones.length} comisiones · cargada el{" "}
+                    {fecha(o.publicadoEn)}
+                  </div>
+                </div>
+                <Button variant="ghost" size="icon" title="Borrar oferta" onClick={() => borrar(o)}>
+                  <Trash2 className="size-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".xls,.xlsx"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) leer(f);
+            e.target.value = "";
+          }}
+        />
+
+        {hojas.length === 0 ? (
+          <Button variant="outline" className="w-fit" onClick={() => fileRef.current?.click()}>
+            <Upload className="size-4" /> Subir Excel de oferta
+          </Button>
+        ) : (
+          <div className="space-y-4 rounded-lg bg-muted/40 p-4">
+            <div className="space-y-1.5">
+              <Label>Hoja</Label>
+              <Select value={hoja} onValueChange={elegirHoja}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {hojas.map((h) => (
+                    <SelectItem key={h.nombre} value={h.nombre}>
+                      {h.nombre.trim()} · {h.r.comisiones.length} comisiones ({h.enPlan} del plan)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="of-anio">Año</Label>
+                <Input id="of-anio" value={anio} onChange={(e) => setAnio(e.target.value.trim())} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Cuatrimestre</Label>
+                <Select value={q} onValueChange={(v) => setQ(v as "1C" | "2C")}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1C">1er cuatrimestre</SelectItem>
+                    <SelectItem value="2C">2do cuatrimestre</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            {sel && (
+              <div className="space-y-1 text-sm">
+                <p>
+                  {new Set(sel.r.comisiones.map((c) => c.codigo)).size} materias,{" "}
+                  {sel.r.comisiones.length} comisiones.{" "}
+                  {sel.r.comisiones.length - sel.enPlan > 0 && (
+                    <span className="text-muted-foreground">
+                      {sel.r.comisiones.length - sel.enPlan} comisiones son de materias que no
+                      están en el plan: se publican igual, pero no se van a ver en el simulador.
+                    </span>
+                  )}
+                </p>
+                {sel.r.problemas.length > 0 && (
+                  <div>
+                    <button
+                      type="button"
+                      className="text-destructive underline-offset-2 hover:underline"
+                      onClick={() => setVerProblemas((v) => !v)}
+                    >
+                      {sel.r.problemas.length} filas con horario que no se pudo leer
+                    </button>
+                    {verProblemas && (
+                      <ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">
+                        {sel.r.problemas.map((p, i) => (
+                          <li key={i}>{p}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+                {existe && (
+                  <p className="text-muted-foreground">
+                    Ya hay una oferta de {nombreCuatrimestre(cuatrimestre)}: se reemplaza.
+                  </p>
+                )}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Button onClick={publicar} disabled={ocupado || !sel || !/^20\d\d$/.test(anio)}>
+                {ocupado ? "Publicando…" : existe ? "Reemplazar oferta" : "Publicar oferta"}
+              </Button>
+              <Button variant="ghost" onClick={() => setHojas([])} disabled={ocupado}>
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {error && <p className="text-sm text-destructive">{error}</p>}
       </DialogContent>
     </Dialog>
   );

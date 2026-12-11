@@ -37,10 +37,7 @@ export const NAV: NavItem[] = [
   { id: "historia", label: "Historia Académica", icon: History, section: "carrera" },
   { id: "correlatividades", label: "Correlatividades", icon: Network, section: "carrera" },
   { id: "calendario", label: "Calendario", icon: CalendarRange, section: "carrera" },
-  // Oferta de materias: en desarrollo, solo visible en dev.
-  ...(import.meta.env.DEV
-    ? [{ id: "oferta", label: "Oferta de Materias", icon: CalendarDays, section: "herramientas" } as NavItem]
-    : []),
+  { id: "oferta", label: "Simulador de inscripción", icon: CalendarDays, section: "herramientas" },
   { id: "admin", label: "Catálogo de planes", icon: ShieldCheck, section: "admin", soloAdmin: true },
 ];
 
@@ -51,7 +48,7 @@ export const PAGE_META: Record<PageId, { title: string; sub: string }> = {
   historia: { title: "Historia Académica", sub: "Tus aprobaciones y notas" },
   correlatividades: { title: "Correlatividades", sub: "Mapa de dependencias entre materias" },
   calendario: { title: "Calendario", sub: "Exámenes y días de cursada" },
-  oferta: { title: "Oferta de Materias", sub: "Materias disponibles este cuatrimestre" },
+  oferta: { title: "Simulador de inscripción", sub: "Armá tu semana con la oferta de comisiones" },
   admin: { title: "Administración", sub: "Catálogo de planes de estudio compartido" },
   importar: { title: "Mis datos", sub: "Tu perfil, cuenta y archivos del SIU Guaraní" },
 };

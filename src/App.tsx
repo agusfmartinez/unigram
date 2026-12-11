@@ -64,7 +64,7 @@ export default function App() {
       case "calendario":
         return <Calendario />;
       case "oferta":
-        return import.meta.env.DEV ? <Oferta /> : <Dashboard />;
+        return <Oferta />;
       case "importar":
         return <Importar onNavigate={navigate} />;
       case "admin":

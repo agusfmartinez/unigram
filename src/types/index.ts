@@ -102,6 +102,8 @@ export interface Carrera {
   /** Cuatrimestre en curso (DD/MM/YYYY): acota las cursadas en el calendario. */
   cuatrimestreInicio?: string;
   cuatrimestreFin?: string;
+  /** Escenarios del simulador de inscripción, por id de oferta. */
+  simulaciones?: Record<string, EscenarioSim[]>;
   importadaEn: string; // ISO date string
 }
 
@@ -137,4 +139,40 @@ export interface Universidad {
   sigla: string;
   /** Facultades, institutos o departamentos donde se agrupan sus carreras. */
   facultades: string[];
+}
+
+/** Franja horaria de una comisión. `dia`: 1 = lunes … 6 = sábado. */
+export interface Franja {
+  dia: number;
+  inicio: string; // "HH:MM"
+  fin: string; // "HH:MM"
+  modalidad: string; // "Presencial", "Virtual", "Combinada"…
+}
+
+/** Una comisión de una materia ofertada. */
+export interface ComisionOferta {
+  codigo: string; // código de la materia (cruza con Materia.codigo)
+  materia: string; // nombre tal cual viene en la oferta
+  comision: string; // "1", "2"… o el texto crudo si no es numérica
+  turno: string;
+  franjas: Franja[];
+}
+
+/**
+ * Oferta de un cuatrimestre para un plan (Firestore `ofertas/{id}`). La carga
+ * el admin desde el Excel; la leen todos.
+ */
+export interface OfertaCatalogo {
+  id: string; // `${planId}__${cuatrimestre}`
+  planId: string;
+  cuatrimestre: string; // "2026-1C"
+  comisiones: ComisionOferta[];
+  publicadoEn: string; // ISO
+}
+
+/** Un armado posible de la inscripción: comisión elegida por código de materia. */
+export interface EscenarioSim {
+  id: string;
+  nombre: string;
+  seleccion: Record<string, string>; // codigo → comision
 }

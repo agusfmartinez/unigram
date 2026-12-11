@@ -11,7 +11,8 @@ rules_version = '2';
 //
 //   universidades/{id} → universidad con sus facultades.
 //   planes/{id}   → plan de estudios con correlativas.
-//                   Ambos los lee cualquiera (también sin sesión) y los
+//   ofertas/{id}  → comisiones y horarios de un plan en un cuatrimestre.
+//                   Todos los lee cualquiera (también sin sesión) y los
 //                   escribe solo un admin.
 //   admins/{uid}  → existe = ese usuario es admin. Se crea A MANO desde la
 //                   consola de Firebase: la app no puede escribirlo.
@@ -44,6 +45,11 @@ service cloud.firestore {
     }
 
     match /universidades/{id} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    match /ofertas/{id} {
       allow read: if true;
       allow write: if esAdmin();
     }
