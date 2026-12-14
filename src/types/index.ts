@@ -22,7 +22,7 @@ export interface Materia {
   modulo: string; // nombre del módulo/sección en el plan
   esPrincipal: boolean; // true si es materia del plan principal (no crédito/genérica)
   fecha?: string; // fecha de aprobación (DD/MM/YYYY), editable a mano
-  tituloIntermedio?: boolean; // true si cuenta para el título intermedio (Técnico en Programación)
+  tituloIntermedio?: boolean; // true si cuenta para el título intermedio de la carrera
   /**
    * Categoría SACAU de una actividad de crédito ACA: "UC" (unidad curricular /
    * materia electiva, incluye las AU) o "EF" (experiencia formativa). Solo en

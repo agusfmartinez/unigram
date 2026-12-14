@@ -75,7 +75,7 @@ export async function parsePlanPdf(file: File): Promise<PlanParseResult> {
       nombre: capitalizar(nombrePlan),
       codigo: codigoPlan,
       version: codigoPlan,
-      universidad: "Universidad Nacional de La Matanza",
+      universidad: "", // la pone quien sube el plan (formulario o admin)
       materias,
     },
     alumno: null,

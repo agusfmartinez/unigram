@@ -1,18 +1,10 @@
 /**
- * Materias que componen el título intermedio "Técnico en Programación"
- * dentro del plan de la Licenciatura en Informática (UNAHUR).
- *
- * El XLS del SIU NO distingue estas materias (el módulo solo dice el año de la
- * Lic), así que se marcan por código acá. Completar con la lista oficial.
- * Mientras esté vacío, se puede marcar cada materia a mano desde el editor ✏.
+ * ¿La materia pertenece a un título intermedio? Se deduce del módulo que trae
+ * el XLS del SIU ("Tecnicatura…", "Título intermedio…"). Si el archivo no lo
+ * distingue, se marca en la columna "Título intermedio" de la plantilla o a
+ * mano desde el editor ✏ de cada materia.
  */
-export const CODIGOS_TECNICO_UNAHUR = new Set<string>([
-  // "789", "788", "790", ... ← completar con los códigos del Técnico
-]);
-
-/** ¿La materia (por código o módulo) pertenece al título intermedio? */
-export function esTituloIntermedio(codigo: string, modulo: string): boolean {
-  if (CODIGOS_TECNICO_UNAHUR.has(codigo)) return true;
+export function esTituloIntermedio(modulo: string): boolean {
   const m = modulo.toLowerCase();
   return (
     m.includes("tecnicatura") ||

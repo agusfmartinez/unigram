@@ -187,7 +187,7 @@ export async function parsePlanEstudios(file: File): Promise<PlanParseResult> {
       creditos,
       modulo: currentModulo,
       esPrincipal,
-      tituloIntermedio: esTituloIntermedio(codigo, currentModulo),
+      tituloIntermedio: esTituloIntermedio(currentModulo),
       // Categoría SACAU: la columna Tipo trae ACA_UC / ACA_EF; si no, por código.
       ...(esCredito ? { categoriaAca: categoriaAcaDe(codigo, tipo) } : {}),
     });
