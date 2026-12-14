@@ -239,6 +239,7 @@ function planPorAnios(items: ItemPdf[]): PlanParseResult {
     if (m.seccion === "electivas") {
       // Lista de electivas: código | asignatura | correlativas (texto libre).
       if (it.x < 300) mejor.nombre.push({ y: it.y, x: it.x, texto: it.texto });
+      else mejor.correlativas += " " + it.texto;
     } else if (it.x < finNombre) mejor.nombre.push({ y: it.y, x: it.x, texto: it.texto });
     else if (it.x >= corteCursada && it.x < corteCorr) mejor.periodo ||= it.texto;
     else if (it.x >= corteCorr) mejor.correlativas += " " + it.texto;
@@ -264,6 +265,7 @@ function planPorAnios(items: ItemPdf[]): PlanParseResult {
   const materias: Materia[] = [];
   const correlatividades: Record<string, string[]> = {};
   const vistos = new Set<string>();
+  const porAnios: { codigo: string; texto: string }[] = [];
   let electivas = 0;
   for (const f of filas) {
     const nombre = limpiarNombre(f.nombre);
@@ -285,6 +287,24 @@ function planPorAnios(items: ItemPdf[]): PlanParseResult {
       .map((x) => x[1] + x[2])
       .filter((c) => c !== codigo);
     if (corr.length > 0) correlatividades[codigo] = [...new Set(corr)];
+    else if (f.correlativas.trim()) porAnios.push({ codigo, texto: f.correlativas });
+  }
+
+  // Correlativas por años ("Todo 1º y 2º", "1º a 4º año", "1ºAño al 1º C de
+  // 4ºAño"): todas las materias del plan de esos años (y cuatrimestre).
+  for (const { codigo, texto } of porAnios) {
+    const r = anosCorrelativos(texto);
+    if (!r) continue;
+    const corr = materias
+      .filter(
+        (m) =>
+          m.esPrincipal &&
+          m.codigo !== codigo &&
+          m.anio != null &&
+          (r.anios.includes(m.anio) || (m.anio === r.hasta?.anio && cuatriNum(m.periodo) <= r.hasta.cuatri)),
+      )
+      .map((m) => m.codigo);
+    if (corr.length > 0) correlatividades[codigo] = corr;
   }
 
   return {
@@ -299,6 +319,29 @@ function planPorAnios(items: ItemPdf[]): PlanParseResult {
     correlatividades,
   };
 }
+
+const cuatriNum = (periodo: string) => (/^1/.test(periodo) ? 1 : /^2/.test(periodo) ? 2 : 3);
+
+/**
+ * Lee correlativas escritas por años. "Todo 1º y 2º" → [1, 2];
+ * "Todo 1º, 2º y 3º" → [1, 2, 3]; "1º a 4º año" → [1, 2, 3, 4];
+ * "1ºAño al 1º C de 4ºAño" → [1, 2, 3] y el 1er cuatrimestre de 4º.
+ */
+export function anosCorrelativos(
+  texto: string,
+): { anios: number[]; hasta?: { anio: number; cuatri: number } } | null {
+  const t = texto.replace(/\s+/g, " ").trim();
+  const hasta = t.match(/(\d)\s*º?\s*a[ñn]o\s+al\s+(\d)\s*º?\s*c(?:uatrimestre)?\s+de\s+(\d)\s*º?\s*a[ñn]o/i);
+  if (hasta) {
+    const [desde, cuatri, anio] = [Number(hasta[1]), Number(hasta[2]), Number(hasta[3])];
+    return { anios: rango(desde, anio - 1), hasta: { anio, cuatri } };
+  }
+  const entre = t.match(/(\d)\s*º?\s*(?:a[ñn]o)?\s+a\s+(\d)\s*º/i);
+  if (entre) return { anios: rango(Number(entre[1]), Number(entre[2])) };
+  const sueltos = [...t.matchAll(/(\d)\s*º/g)].map((m) => Number(m[1]));
+  return sueltos.length > 0 && /todo|a[ñn]o/i.test(t) ? { anios: sueltos } : null;
+}
+const rango = (a: number, b: number) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
 
 function planReporte(items: ItemPdf[]): PlanParseResult {
 
