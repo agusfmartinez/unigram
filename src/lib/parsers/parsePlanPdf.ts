@@ -10,6 +10,10 @@ import { capitalizar, codigoNumerico, leerItemsPdf, type ItemPdf } from "./pdf";
 //   Materia | Año | Materias Correlativas | H.Sem | H.Tot. Las correlativas van
 //   "03621 - 03629" y pueden ocupar varios renglones (y seguir en la página
 //   siguiente); el renglón que sigue termina en "-".
+// - "Por años": "TITULO: <CARRERA>", secciones "AÑO: 1º" y tabla CODIGO |
+//   MATERIA | 1º C / 2ª C | Cursada | CORRELATIVAS ("H0201-H0013"). Una línea
+//   "Título de …" en el medio del plan marca un título intermedio: cuentan las
+//   materias de los años anteriores. Al final, la lista de materias electivas.
 
 export async function parsePlanPdf(file: File): Promise<PlanParseResult> {
   return planDesdeItems(await leerItemsPdf(file));
@@ -19,6 +23,8 @@ export async function parsePlanPdf(file: File): Promise<PlanParseResult> {
 export function planDesdeItems(items: ItemPdf[]): PlanParseResult {
   if (items.some((it) => /^PLAN:\s*\(\d+\)/i.test(it.texto))) return planReporte(items);
   if (items.some((it) => /^materias correlativas$/i.test(it.texto))) return planPublicado(items);
+  if (items.some((it) => RE_ANIO.test(it.texto)) && items.some((it) => /^t[ií]tulo:/i.test(it.texto)))
+    return planPorAnios(items);
   throw new Error(
     "no reconozco el formato de este PDF. Probá con la plantilla Excel (\"Descargar plantilla\").",
   );
@@ -147,6 +153,145 @@ function planPublicado(items: ItemPdf[]): PlanParseResult {
       nombre: capitalizar(carrera[2].trim()),
       codigo: carrera[1],
       version: version?.[2].trim() || version?.[1] || carrera[1],
+      universidad: "", // la pone quien sube el plan (formulario o admin)
+      materias,
+    },
+    alumno: null,
+    correlatividades,
+  };
+}
+
+const RE_ANIO = /^a[ñn]o:\s*(\d)/i;
+const RE_TITULO = /^t[ií]tulo de\s+(.+?)(\s+[–-]\s+R\.?M\.?.*)?$/i;
+
+function planPorAnios(items: ItemPdf[]): PlanParseResult {
+  const titulo = items.find((it) => /^t[ií]tulo:/i.test(it.texto))!;
+  const nombreCarrera = titulo.texto.replace(/^t[ií]tulo:\s*/i, "");
+  const ajuste = items.map((it) => it.texto.match(/\b(?:ajuste|plan)\s+(\d{4})\b/i)).find(Boolean);
+
+  // Columnas, por los títulos de la tabla.
+  const xDe = (re: RegExp, def: number) => items.find((it) => re.test(it.texto))?.x ?? def;
+  const xMateria = xDe(/^materia$/i, 200);
+  const xCursada = xDe(/^cursada$/i, 426);
+  const xCorr = xDe(/^correlativas$/i, 478);
+  const corteCodigo = 95;
+  const finNombre = xDe(/^1º\s*c$/i, 344) - 4; // las columnas de "*" (1º C / 2ª C)
+  const corteCursada = xCursada - 25;
+  const corteCorr = (xCursada + xCorr) / 2 + 10;
+  void xMateria;
+
+  // Recorrido en orden de lectura, para saber el año y la sección de cada texto.
+  const orden = [...items].sort((a, b) => a.pagina - b.pagina || b.y - a.y || a.x - b.x);
+  type Seccion = "tabla" | "electivas";
+  const meta = new Map<ItemPdf, { anio: number | null; seccion: Seccion }>();
+  let anio: number | null = null;
+  let seccion: Seccion = "tabla";
+  const titulos: { anio: number | null; nombre: string }[] = [];
+  for (const it of orden) {
+    const a = it.texto.match(RE_ANIO);
+    if (a) anio = Number(a[1]);
+    else if (/^materias electivas$/i.test(it.texto)) seccion = "electivas";
+    const t = it.texto.match(RE_TITULO);
+    if (t && seccion === "tabla") titulos.push({ anio, nombre: t[1] });
+    meta.set(it, { anio, seccion });
+  }
+
+  const ignorar = (t: string) =>
+    RE_ANIO.test(t) ||
+    RE_TITULO.test(t) ||
+    /^(total de horas|\(\*\)|del plan de estudios|materias electivas|electivas de|se cursan|c[oó]digos?$|asignatura$|materia$|correlativas$|cursada$)/i.test(t) ||
+    /^\(final obligatorio\)$/i.test(t);
+
+  interface Fila {
+    item: ItemPdf;
+    codigo: string;
+    anio: number | null;
+    seccion: Seccion;
+    nombre: { y: number; x: number; texto: string }[];
+    periodo: string;
+    correlativas: string;
+  }
+  const esCodigo = (t: string) => /^[A-Z]{1,3}\s?\d{3,5}$/.test(t) || /^\d{3,6}$/.test(t);
+  const filas: Fila[] = orden
+    .filter((it) => it.x < corteCodigo && it.x > 45 && (esCodigo(it.texto) || it.texto === "*"))
+    .map((it) => ({
+      item: it,
+      codigo: it.texto.replace(/\s+/g, ""),
+      anio: meta.get(it)!.anio,
+      seccion: meta.get(it)!.seccion,
+      nombre: [],
+      periodo: "",
+      correlativas: "",
+    }));
+  if (filas.length === 0) throw new Error("no encontré materias en el PDF");
+
+  // Cada texto va a la fila más cerca en altura (misma página y sección, a
+  // menos de un renglón y medio: los nombres largos ocupan dos).
+  for (const it of orden) {
+    if (it.x < corteCodigo || ignorar(it.texto)) continue;
+    const m = meta.get(it)!;
+    let mejor: Fila | null = null;
+    for (const f of filas) {
+      if (f.item.pagina !== it.pagina || f.seccion !== m.seccion) continue;
+      if (!mejor || Math.abs(f.item.y - it.y) < Math.abs(mejor.item.y - it.y)) mejor = f;
+    }
+    if (!mejor || Math.abs(mejor.item.y - it.y) > 12) continue;
+    if (m.seccion === "electivas") {
+      // Lista de electivas: código | asignatura | correlativas (texto libre).
+      if (it.x < 300) mejor.nombre.push({ y: it.y, x: it.x, texto: it.texto });
+    } else if (it.x < finNombre) mejor.nombre.push({ y: it.y, x: it.x, texto: it.texto });
+    else if (it.x >= corteCursada && it.x < corteCorr) mejor.periodo ||= it.texto;
+    else if (it.x >= corteCorr) mejor.correlativas += " " + it.texto;
+  }
+
+  const limpiarNombre = (partes: Fila["nombre"]) =>
+    partes
+      .sort((a, b) => b.y - a.y || a.x - b.x)
+      .map((p) => p.texto)
+      .join(" ")
+      .replace(/\(final obligatorio\)/gi, "")
+      .replace(/\s\(\d\)/g, "") // llamadas a notas: "Materia Electiva (1)"
+      .replace(/(\p{L})-\s+(\p{L})/gu, "$1-$2") // palabra cortada: "Socio- educacional"
+      .replace(/\s+-\s*$/, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const periodoDe = (t: string) =>
+    /^1/.test(t) ? "1er cuatrimestre" : /^2/.test(t) ? "2do cuatrimestre" : /anual/i.test(t) ? "Anual" : "";
+
+  // Título intermedio: el primero de los "Título de …" que no es el último.
+  const anioIntermedio = titulos.length > 1 ? titulos[0].anio : null;
+
+  const materias: Materia[] = [];
+  const correlatividades: Record<string, string[]> = {};
+  const vistos = new Set<string>();
+  let electivas = 0;
+  for (const f of filas) {
+    const nombre = limpiarNombre(f.nombre);
+    if (!nombre) continue;
+    let codigo = f.codigo;
+    if (codigo === "*") codigo = `ELECTIVA-${f.anio ?? ++electivas}`; // lugar para una electiva
+    if (vistos.has(codigo)) continue;
+    vistos.add(codigo);
+    const principal = f.seccion === "tabla";
+    const m = materiaBase(codigo, "", principal ? f.anio : null);
+    materias.push({
+      ...m,
+      nombre: f.codigo === "*" ? `${nombre} · ${f.anio}° año` : nombre,
+      periodo: periodoDe(f.periodo),
+      esPrincipal: principal,
+      tituloIntermedio: principal && anioIntermedio != null && f.anio != null && f.anio <= anioIntermedio,
+    });
+    const corr = [...f.correlativas.matchAll(/\b([A-Z]{1,3})\s?(\d{3,5})\b/g)]
+      .map((x) => x[1] + x[2])
+      .filter((c) => c !== codigo);
+    if (corr.length > 0) correlatividades[codigo] = [...new Set(corr)];
+  }
+
+  return {
+    carrera: {
+      nombre: capitalizar(nombreCarrera),
+      codigo: "",
+      version: ajuste?.[1] ?? "",
       universidad: "", // la pone quien sube el plan (formulario o admin)
       materias,
     },

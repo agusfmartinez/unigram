@@ -672,12 +672,18 @@ function PublicarPlan({
   const [nombre, setNombre] = useState("");
   const [version, setVersion] = useState("");
   const plantilla = !!valor?.plantilla;
-  // Con la plantilla, el id sale de universidad + carrera + versión (como los
-  // aportes de usuarios); con XLS/PDF, del nombre y la versión del archivo.
+  // Carrera y versión se pueden corregir (la plantilla no las trae). El id: con
+  // la plantilla, universidad + carrera + versión (como los aportes); con
+  // XLS/PDF, carrera + versión.
   const origen: Carrera | null = valor
-    ? plantilla
-      ? { ...valor.carrera, id: idPlanNuevo(uniId, nombre.trim(), version.trim()), nombre: nombre.trim(), version: version.trim() }
-      : valor.carrera
+    ? {
+        ...valor.carrera,
+        nombre: nombre.trim(),
+        version: version.trim(),
+        id: plantilla
+          ? idPlanNuevo(uniId, nombre.trim(), version.trim())
+          : carreraId(nombre.trim(), version.trim()),
+      }
     : null;
   const existente = origen?.id ? planes.find((p) => p.id === origen.id) : undefined;
 
@@ -685,8 +691,8 @@ function PublicarPlan({
     if (!valor) return;
     const u = universidades.find((x) => x.id === valor.uniId);
     setUniId(valor.uniId);
-    setNombre("");
-    setVersion("");
+    setNombre(valor.carrera.nombre);
+    setVersion(valor.carrera.version);
     setFacultad(existente?.facultad ?? (u?.facultades.length === 1 ? u.facultades[0] : ""));
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -695,7 +701,7 @@ function PublicarPlan({
   const uni = universidades.find((u) => u.id === uniId);
 
   const publicar = async () => {
-    if (!origen || !uni || (plantilla && !origen.nombre)) return;
+    if (!origen || !uni || !origen.nombre) return;
     setOcupado(true);
     setError(null);
     try {
@@ -717,16 +723,8 @@ function PublicarPlan({
     <Dialog open={valor != null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{plantilla ? "Plan desde la plantilla" : origen?.nombre}</DialogTitle>
+          <DialogTitle>Publicar plan</DialogTitle>
           <DialogDescription>
-            {!plantilla && (
-              <>
-                <span className="font-mono">
-                  {origen?.codigo} · {origen?.version}
-                </span>
-                {" — "}
-              </>
-            )}
             {origen?.materias.filter((m) => m.esPrincipal).length} materias,{" "}
             {origen?.materias.filter((m) => !m.esPrincipal).length} electivas u optativas,{" "}
             {Object.values(origen?.correlatividades ?? {}).filter((l) => l.length > 0).length} con
@@ -737,13 +735,13 @@ function PublicarPlan({
                 : " Ya está publicado: se reemplazan las materias y se conservan las correlativas.")}
           </DialogDescription>
         </DialogHeader>
-        {plantilla && (
+        {valor && (
           <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
             <div className="space-y-1.5">
               <Label htmlFor="pub-carrera">Carrera</Label>
               <Input
                 id="pub-carrera"
-                autoFocus
+                autoFocus={plantilla}
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 placeholder="Nombre de la carrera"
@@ -779,7 +777,7 @@ function PublicarPlan({
           <Button variant="outline" onClick={onClose} disabled={ocupado}>
             Cancelar
           </Button>
-          <Button onClick={publicar} disabled={ocupado || !uni || (plantilla && !nombre.trim())}>
+          <Button onClick={publicar} disabled={ocupado || !uni || !nombre.trim()}>
             {ocupado ? "Publicando…" : existente ? "Actualizar" : "Publicar"}
           </Button>
         </DialogFooter>
