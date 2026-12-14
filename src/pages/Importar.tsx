@@ -104,8 +104,8 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     ),
   ].sort((a, b) => a[1].localeCompare(b[1]));
   const [uniElegida, setUniElegida] = useState("");
-  // Con una sola universidad queda elegida de entrada (igual se ve el selector).
-  const grupoSel = uniElegida || (grupos.length === 1 ? grupos[0][0] : "");
+  // Sin universidad por defecto: la elige el usuario.
+  const grupoSel = uniElegida;
   const planesDisponibles = planesCatalogo.filter(
     (p) => grupoDe(p) === grupoSel && !carreras.some((c) => c.id === p.id),
   );
