@@ -72,9 +72,15 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     resolve: (v: boolean) => void;
     danger?: boolean;
     okLabel?: string;
+    /** Palabra que hay que escribir para habilitar el botón (acciones irreversibles). */
+    escribir?: string;
   } | null>(null);
-  const confirmar = (msg: string, opts?: { danger?: boolean; okLabel?: string }) =>
-    new Promise<boolean>((resolve) => setConfirmData({ msg, resolve, ...opts }));
+  const [escrito, setEscrito] = useState("");
+  const confirmar = (msg: string, opts?: { danger?: boolean; okLabel?: string; escribir?: string }) =>
+    new Promise<boolean>((resolve) => {
+      setEscrito("");
+      setConfirmData({ msg, resolve, ...opts });
+    });
   const cerrarConfirm = (v: boolean) => {
     confirmData?.resolve(v);
     setConfirmData(null);
@@ -163,7 +169,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
       usuario
         ? "¿Borrar TODOS los datos? Se borran en este dispositivo y en tu cuenta (todos tus dispositivos). Esta acción no se puede deshacer.\n\nSi solo querés limpiar este dispositivo, cerrá sesión antes."
         : "¿Borrar TODOS los datos guardados? Esta acción no se puede deshacer.",
-      { danger: true, okLabel: "Borrar todo" },
+      { danger: true, okLabel: "Borrar todo", escribir: "BORRAR" },
     );
     if (ok) {
       clearAll();
@@ -431,12 +437,27 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
               {confirmData?.msg}
             </DialogDescription>
           </DialogHeader>
+          {confirmData?.escribir && (
+            <div className="space-y-1.5">
+              <Label htmlFor="confirmar-escribir">
+                Escribí <strong>{confirmData.escribir}</strong> para confirmar
+              </Label>
+              <Input
+                id="confirmar-escribir"
+                autoFocus
+                autoComplete="off"
+                value={escrito}
+                onChange={(e) => setEscrito(e.target.value)}
+              />
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => cerrarConfirm(false)}>
               Cancelar
             </Button>
             <Button
               variant={confirmData?.danger ? "destructive" : "default"}
+              disabled={!!confirmData?.escribir && escrito.trim().toUpperCase() !== confirmData.escribir}
               onClick={() => cerrarConfirm(true)}
             >
               {confirmData?.okLabel ?? "Aceptar"}

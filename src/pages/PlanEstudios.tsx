@@ -54,6 +54,7 @@ export function PlanEstudios() {
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [busqueda, setBusqueda] = useState("");
   const [soloTecnico, setSoloTecnico] = useState(false);
+  const [soloCursables, setSoloCursables] = useState(false);
   const [editing, setEditing] = useState<Materia | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [colapsados, setColapsados] = useState<Set<number>>(new Set());
@@ -112,20 +113,36 @@ export function PlanEstudios() {
     [carreras, carreraActivaId],
   );
 
+  // Pendientes: qué correlativas les faltan (aprobadas o por equivalencia).
+  // Sin faltantes = la podés cursar.
+  const faltantes = useMemo(() => {
+    const porCodigo = new Map(materias.map((m) => [m.codigo, m]));
+    const out = new Map<string, string[]>();
+    for (const m of materias) {
+      if (m.estado !== "pendiente") continue;
+      out.set(
+        m.codigo,
+        (correlatividades[m.codigo] ?? []).filter((c) => !estaAprobada(porCodigo.get(c)?.estado ?? "pendiente")),
+      );
+    }
+    return out;
+  }, [materias, correlatividades]);
+
   const porAnio = useMemo(() => {
     const principales = materias.filter((m) => m.esPrincipal);
     const filtered = principales.filter((m) => {
       const okFiltro = filtro === "todas" || m.estado === filtro;
       const okBusqueda = !busqueda || m.nombre.toLowerCase().includes(busqueda.toLowerCase());
       const okTecnico = !soloTecnico || m.tituloIntermedio;
-      return okFiltro && okBusqueda && okTecnico;
+      const okCursable = !soloCursables || faltantes.get(m.codigo)?.length === 0;
+      return okFiltro && okBusqueda && okTecnico && okCursable;
     });
     // Sin año (ej. el PDF de UNLAM no lo trae) = grupo 0, al final.
     const anios = [...new Set(filtered.map((m) => m.anio ?? 0))].sort(
       (a, b) => (a || 99) - (b || 99),
     );
     return anios.map((anio) => ({ anio, mats: filtered.filter((m) => (m.anio ?? 0) === anio) }));
-  }, [materias, filtro, busqueda, soloTecnico]);
+  }, [materias, filtro, busqueda, soloTecnico, soloCursables, faltantes]);
 
   if (!carrera) {
     return (
@@ -186,6 +203,15 @@ export function PlanEstudios() {
           >
             <span className="sm:hidden">Tít. Intermedio</span>
             <span className="hidden sm:inline">Título Intermedio - Técnico</span>
+          </Button>
+          <Button
+            variant={soloCursables ? "default" : "outline"}
+            size="sm"
+            className="flex-1 sm:flex-none"
+            onClick={() => setSoloCursables((v) => !v)}
+            title="Pendientes con todas sus correlativas aprobadas"
+          >
+            Puedo cursar
           </Button>
           {porAnio.length > 0 && (
             <Button
@@ -322,6 +348,17 @@ export function PlanEstudios() {
                       </TableCell>
                       <TableCell className="align-top">
                         <StatusBadge estado={m.estado} />
+                        {m.estado === "pendiente" &&
+                          (faltantes.get(m.codigo)?.length === 0 ? (
+                            <div className="mt-1 text-[11px] text-aprobado">Podés cursarla</div>
+                          ) : (
+                            <div
+                              className="mt-1 text-[11px] text-muted-foreground"
+                              title={`Te falta aprobar: ${faltantes.get(m.codigo)!.join(", ")}`}
+                            >
+                              Te faltan {faltantes.get(m.codigo)!.length}
+                            </div>
+                          ))}
                       </TableCell>
                       <TableCell className="align-top">
                         <NotaCircle nota={m.nota} />
