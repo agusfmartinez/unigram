@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, CalendarDays, Check, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { BadgeCheck, CalendarDays, Check, Download, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,7 @@ import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
 import {
   borrarPlanCatalogo,
   borrarReclamo,
+  idPlanNuevo,
   cargarReclamos,
   ofertasDePlan,
   borrarUniversidad,
@@ -84,7 +85,7 @@ export function Admin() {
   const ofertas = useCatalogo((s) => s.ofertas);
   const [editandoUni, setEditandoUni] = useState<Universidad | "nueva" | null>(null);
   const [subiendoPara, setSubiendoPara] = useState<string>("");
-  const [aPublicar, setAPublicar] = useState<{ carrera: Carrera; uniId: string } | null>(null);
+  const [aPublicar, setAPublicar] = useState<APublicar | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -137,12 +138,25 @@ export function Admin() {
 
   const leerXls = async (file: File) => {
     try {
-      const { carrera: base, correlatividades: delArchivo, formato } = await leerPlan(file);
-      if (formato === "plantilla")
-        throw new Error(
-          "la plantilla no trae carrera ni versión: cargala desde Mis datos → Agregar carrera → \"Mi carrera o plan no está\"",
-        );
+      const { carrera: base, correlatividades: delArchivo, formato, avisos } = await leerPlan(file);
       if (base.materias.length === 0) throw new Error("el archivo no tiene materias");
+      // La plantilla no trae carrera ni versión: se escriben en el diálogo, y
+      // sus correlativas son las del archivo.
+      if (formato === "plantilla") {
+        setAPublicar({
+          carrera: {
+            ...base,
+            id: "",
+            correlatividades: delArchivo ?? {},
+            cursadas: {},
+            importadaEn: new Date().toISOString(),
+          },
+          uniId: subiendoPara,
+          plantilla: true,
+          avisos: avisos ?? [],
+        });
+        return;
+      }
       const id = carreraId(base.nombre, base.version);
       // Si el plan ya estaba, se conservan sus correlativas (pueden tener
       // ediciones del admin); si no, las del archivo (el PDF de UNLAM las trae).
@@ -152,6 +166,8 @@ export function Admin() {
       setAPublicar({
         carrera: { ...base, id, correlatividades, cursadas: {}, importadaEn: new Date().toISOString() },
         uniId: subiendoPara,
+        plantilla: false,
+        avisos: [],
       });
     } catch (e) {
       setError("No se pudo leer el plan: " + (e as Error).message);
@@ -493,6 +509,14 @@ export function Admin() {
               <RefreshCw className={estado === "cargando" ? "size-3.5 animate-spin" : "size-3.5"} />
               Recargar
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              title="Plantilla Excel para cargar un plan a mano"
+              onClick={async () => (await import("@/lib/parsers/plantillaPlan")).descargarPlantilla()}
+            >
+              <Download className="size-3.5" /> Plantilla
+            </Button>
             <Button size="sm" onClick={() => setEditandoUni("nueva")}>
               <Plus className="size-3.5" /> Universidad
             </Button>
@@ -546,7 +570,7 @@ export function Admin() {
                   </div>
                   <div className="flex items-center gap-1">
                     <Button variant="outline" size="sm" onClick={() => subirXls(u.id)}>
-                      <Upload className="size-3.5" /> Subir plan (XLS o PDF)
+                      <Upload className="size-3.5" /> Subir plan
                     </Button>
                     <Button
                       variant="ghost"
@@ -618,13 +642,24 @@ export function Admin() {
   );
 }
 
-/** Confirmar la publicación de un plan leído del XLS: universidad y facultad. */
+interface APublicar {
+  carrera: Carrera;
+  uniId: string;
+  /** Viene de la plantilla: carrera y versión se escriben acá. */
+  plantilla: boolean;
+  avisos: string[];
+}
+
+/**
+ * Confirmar la publicación de un plan leído de un archivo: universidad y
+ * facultad (y, si es la plantilla, carrera y versión).
+ */
 function PublicarPlan({
   valor,
   onClose,
   onPublicado,
 }: {
-  valor: { carrera: Carrera; uniId: string } | null;
+  valor: APublicar | null;
   onClose: () => void;
   onPublicado: (texto: string) => void;
 }) {
@@ -634,13 +669,24 @@ function PublicarPlan({
   const [facultad, setFacultad] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const origen = valor?.carrera ?? null;
-  const existente = origen ? planes.find((p) => p.id === origen.id) : undefined;
+  const [nombre, setNombre] = useState("");
+  const [version, setVersion] = useState("");
+  const plantilla = !!valor?.plantilla;
+  // Con la plantilla, el id sale de universidad + carrera + versión (como los
+  // aportes de usuarios); con XLS/PDF, del nombre y la versión del archivo.
+  const origen: Carrera | null = valor
+    ? plantilla
+      ? { ...valor.carrera, id: idPlanNuevo(uniId, nombre.trim(), version.trim()), nombre: nombre.trim(), version: version.trim() }
+      : valor.carrera
+    : null;
+  const existente = origen?.id ? planes.find((p) => p.id === origen.id) : undefined;
 
   useEffect(() => {
     if (!valor) return;
     const u = universidades.find((x) => x.id === valor.uniId);
     setUniId(valor.uniId);
+    setNombre("");
+    setVersion("");
     setFacultad(existente?.facultad ?? (u?.facultades.length === 1 ? u.facultades[0] : ""));
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -649,7 +695,7 @@ function PublicarPlan({
   const uni = universidades.find((u) => u.id === uniId);
 
   const publicar = async () => {
-    if (!origen || !uni) return;
+    if (!origen || !uni || (plantilla && !origen.nombre)) return;
     setOcupado(true);
     setError(null);
     try {
@@ -671,30 +717,69 @@ function PublicarPlan({
     <Dialog open={valor != null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{origen?.nombre}</DialogTitle>
+          <DialogTitle>{plantilla ? "Plan desde la plantilla" : origen?.nombre}</DialogTitle>
           <DialogDescription>
-            <span className="font-mono">
-              {origen?.codigo} · {origen?.version}
-            </span>
-            {" — "}
+            {!plantilla && (
+              <>
+                <span className="font-mono">
+                  {origen?.codigo} · {origen?.version}
+                </span>
+                {" — "}
+              </>
+            )}
             {origen?.materias.filter((m) => m.esPrincipal).length} materias,{" "}
-            {origen?.materias.filter((m) => !m.esPrincipal).length} actividades de crédito.
+            {origen?.materias.filter((m) => !m.esPrincipal).length} electivas u optativas,{" "}
+            {Object.values(origen?.correlatividades ?? {}).filter((l) => l.length > 0).length} con
+            correlativas.
             {existente &&
-              " Ya está publicado: se reemplazan las materias y se conservan las correlativas."}
+              (plantilla
+                ? " Ya está publicado: se reemplazan las materias y las correlativas."
+                : " Ya está publicado: se reemplazan las materias y se conservan las correlativas.")}
           </DialogDescription>
         </DialogHeader>
+        {plantilla && (
+          <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+            <div className="space-y-1.5">
+              <Label htmlFor="pub-carrera">Carrera</Label>
+              <Input
+                id="pub-carrera"
+                autoFocus
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                placeholder="Nombre de la carrera"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pub-version">Versión</Label>
+              <Input
+                id="pub-version"
+                value={version}
+                onChange={(e) => setVersion(e.target.value)}
+                placeholder="Ej.: 2023"
+              />
+            </div>
+          </div>
+        )}
         <CamposUbicacion
           uniId={uniId}
           setUniId={setUniId}
           facultad={facultad}
           setFacultad={setFacultad}
         />
+        {valor && valor.avisos.length > 0 && (
+          <ul className="list-inside list-disc text-xs text-amber-700 dark:text-amber-400">
+            {valor.avisos.slice(0, 6).map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+            {valor.avisos.length > 6 && <li>y {valor.avisos.length - 6} avisos más.</li>}
+          </ul>
+        )}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={ocupado}>
             Cancelar
           </Button>
-          <Button onClick={publicar} disabled={ocupado || !uni}>
+          <Button onClick={publicar} disabled={ocupado || !uni || (plantilla && !nombre.trim())}>
             {ocupado ? "Publicando…" : existente ? "Actualizar" : "Publicar"}
           </Button>
         </DialogFooter>
