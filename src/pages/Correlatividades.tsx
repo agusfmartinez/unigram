@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { estadoMeta, estaAprobada } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { useCuenta } from "@/store/useCuenta";
-import { guardarCorrelativasCatalogo, useEnCatalogo } from "@/store/useCatalogo";
+import { guardarCorrelativasCatalogo, useCatalogo, useEnCatalogo } from "@/store/useCatalogo";
 import type { Materia } from "@/types";
 
 interface Node extends Materia {
@@ -595,7 +595,13 @@ function usePermisoCorrelativas() {
   const carrera = useActiveCarrera();
   const enCatalogo = useEnCatalogo(carrera?.id);
   const esAdmin = useCuenta((s) => s.esAdmin);
-  return { enCatalogo, puedeEditar: !enCatalogo || esAdmin };
+  const uid = useCuenta((s) => s.usuario?.uid);
+  // Quien aportó el plan lo puede corregir mientras el admin no lo verificó.
+  const esAutor = useCatalogo((s) => {
+    const p = s.planes.find((x) => x.id === carrera?.id);
+    return !!uid && p?.creadoPor === uid && p.verificado === false;
+  });
+  return { enCatalogo, puedeEditar: !enCatalogo || esAdmin || esAutor };
 }
 
 function CorrelativasEditor({
@@ -661,7 +667,7 @@ function CorrelativasEditor({
   const save = async () => {
     if (!carrera || !target || !puedeEditar) return;
     const map = { ...correlatividades, [target]: draft };
-    // Plan del catálogo (solo admin llega acá): se publica para todos.
+    // Plan del catálogo (admin, o quien lo aportó): se publica para todos.
     if (enCatalogo) {
       setGuardando(true);
       setErrorGuardar(null);

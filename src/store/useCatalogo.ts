@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { OfertaCatalogo, PlanCatalogo, Universidad } from "@/types";
 import { setCatalogo } from "@/lib/plantillas";
-import { useAppStore } from "@/store/useAppStore";
+import { carreraId, useAppStore } from "@/store/useAppStore";
 import { hayFirebase } from "@/store/useCuenta";
 
 // Catálogo compartido de planes (Firestore `planes`). Se guarda también en
@@ -174,4 +174,43 @@ export function useEsUnahur(): boolean {
     .join(" ")
     .toLowerCase();
   return texto.includes("unahur") || texto.includes("hurlingham");
+}
+
+// ─── Aportes de usuarios ─────────────────────────────────────────────────────
+
+/** Id de un plan nuevo: universidad + carrera + versión (no se repite). */
+export const idPlanNuevo = (uniId: string, nombre: string, version: string) =>
+  `${uniId}--${carreraId(nombre, version)}`;
+
+/** Plan ya publicado con la misma universidad, carrera y versión (si hay). */
+export function planRepetido(
+  planes: PlanCatalogo[],
+  universidades: Universidad[],
+  uniId: string,
+  nombre: string,
+  version: string,
+): PlanCatalogo | undefined {
+  const clave = carreraId(nombre, version);
+  return planes.find(
+    (p) =>
+      (universidadDe(p, universidades)?.id ?? "") === uniId &&
+      carreraId(p.nombre, p.version) === clave,
+  );
+}
+
+/** Nombres de carrera ya publicados en una universidad (para no duplicarlos). */
+export function carrerasDe(planes: PlanCatalogo[], universidades: Universidad[], uniId: string): string[] {
+  return [
+    ...new Set(
+      planes.filter((p) => universidadDe(p, universidades)?.id === uniId).map((p) => p.nombre),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+}
+
+/** Traduce el rechazo de las reglas de Firestore a algo entendible. */
+export function mensajeErrorCatalogo(e: unknown): string {
+  const code = (e as { code?: string })?.code;
+  if (code === "permission-denied")
+    return "No tenés permiso: ese plan o universidad ya existe y lo cargó otra persona.";
+  return (e as Error)?.message ?? String(e);
 }

@@ -102,7 +102,11 @@ export function Admin() {
 
   const leerXls = async (file: File) => {
     try {
-      const { carrera: base, correlatividades: delArchivo } = await leerPlan(file);
+      const { carrera: base, correlatividades: delArchivo, formato } = await leerPlan(file);
+      if (formato === "plantilla")
+        throw new Error(
+          "la plantilla no trae carrera ni versión: cargala desde Mis datos → Agregar carrera → \"Mi carrera o plan no está\"",
+        );
       if (base.materias.length === 0) throw new Error("el archivo no tiene materias");
       const id = carreraId(base.nombre, base.version);
       // Si el plan ya estaba, se conservan sus correlativas (pueden tener
@@ -387,7 +391,10 @@ function PublicarPlan({
     setOcupado(true);
     setError(null);
     try {
-      await publicarPlan(carreraAPlan(origen, uni, facultad));
+      // Lo que publica el admin queda verificado; se conserva quién lo aportó.
+      await publicarPlan(
+        carreraAPlan(origen, uni, facultad, { verificado: true, creadoPor: existente?.creadoPor }),
+      );
       onPublicado(`${origen.nombre} ${existente ? "actualizado" : "publicado"} en el catálogo.`);
       onClose();
     } catch (e) {

@@ -40,6 +40,7 @@ import { GoogleIcon } from "@/components/GoogleIcon";
 import { EstadoIcono } from "@/components/cuenta/CuentaBoton";
 import { entrar, hayFirebase, salir, useCuenta } from "@/store/useCuenta";
 import type { PageId } from "@/components/layout/nav";
+import { AgregarPlanDialog } from "@/components/plan/AgregarPlanDialog";
 
 type Tipo = "plan" | "historia" | "oferta";
 
@@ -86,7 +87,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
 
   // Agregar carrera: universidad → plan del catálogo (o importar XLS).
   const [agregando, setAgregando] = useState(false);
-  const [showPlanImport, setShowPlanImport] = useState(false);
+  const [nuevoPlan, setNuevoPlan] = useState(false);
   const planesCatalogo = useCatalogo((s) => s.planes);
   const universidades = useCatalogo((s) => s.universidades);
   // Grupo de cada plan: su universidad del catálogo o, si no tiene, el nombre.
@@ -108,17 +109,19 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   );
 
   const elegirPlan = (value: string) => {
-    if (value === "__xls__") {
-      setShowPlanImport(true);
-      setAgregando(false);
+    if (value === "__nuevo__") {
+      setNuevoPlan(true);
       return;
     }
     const plan = planesCatalogo.find((p) => p.id === value);
     if (plan) {
       loadSeedPlan(planACarrera(plan));
       setAgregando(false);
-      setShowPlanImport(false);
     }
+  };
+  const elegirUniversidad = (value: string) => {
+    if (value === "__nuevo__") setNuevoPlan(true);
+    else setUniElegida(value);
   };
 
   const [loading, setLoading] = useState<Record<Tipo, boolean>>({
@@ -156,7 +159,6 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           if (!ok) return;
           res = importPlan(result, true);
         }
-        setShowPlanImport(false);
         setAgregando(false);
         onNavigate("dashboard");
       } else if (tipo === "historia") {
@@ -214,18 +216,6 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
       setEntrando(false);
     }
   };
-
-  const planImportDropzone = (
-    <DropZone
-      tipo="plan"
-      label="Plan de estudios"
-      desc="Reportes → Plan de estudios → XLS"
-      icon={FileText}
-      loading={loading.plan}
-      done={done.plan}
-      onFile={handleFile}
-    />
-  );
 
   const mostrarSelector = carreras.length === 0 || agregando;
 
@@ -332,10 +322,10 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label>Universidad</Label>
-                  <Select value={grupoSel} onValueChange={setUniElegida} disabled={grupos.length === 0}>
+                  <Select value={grupoSel} onValueChange={elegirUniversidad}>
                     <SelectTrigger className="w-full">
                       <SelectValue
-                        placeholder={grupos.length === 0 ? "No hay universidades cargadas" : "Elegí tu universidad…"}
+                        placeholder="Elegí tu universidad…"
                       />
                     </SelectTrigger>
                     <SelectContent>
@@ -344,6 +334,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
                           {label}
                         </SelectItem>
                       ))}
+                      <SelectItem value="__nuevo__">Mi universidad no está: agregarla…</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -364,7 +355,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
                           {p.facultad ? ` — ${p.facultad}` : ""}
                         </SelectItem>
                       ))}
-                      <SelectItem value="__xls__">Mi carrera no está: importar plan (XLS o PDF)…</SelectItem>
+                      <SelectItem value="__nuevo__">Mi carrera o plan no está: agregarlo…</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -373,10 +364,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => {
-                    setAgregando(false);
-                    setShowPlanImport(false);
-                  }}
+                  onClick={() => setAgregando(false)}
                 >
                   Cancelar
                 </Button>
@@ -400,7 +388,6 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         </div>
       {/* 3) Importadores */}
       <div className="grid gap-4 md:grid-cols-2">
-        {showPlanImport && <div className="pt-1">{planImportDropzone}</div>}
         <DropZone
           tipo="historia"
           label="Historia académica"
@@ -457,6 +444,16 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
       </section>
 
       {/* Diálogo de confirmación */}
+      <AgregarPlanDialog
+        open={nuevoPlan}
+        onClose={() => setNuevoPlan(false)}
+        universidadInicial={grupoSel}
+        onListo={(msg) => {
+          setAviso(msg);
+          setAgregando(false);
+        }}
+      />
+
       <Dialog open={confirmData != null} onOpenChange={(o) => !o && cerrarConfirm(false)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

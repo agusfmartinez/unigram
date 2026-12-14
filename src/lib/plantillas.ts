@@ -44,7 +44,12 @@ export function canonCorrelativas(map: Record<string, string[]>): string {
  * Convierte una carrera del usuario en plan de catálogo: quita todo lo propio
  * del alumno (estado, nota, fecha, origen, cursadas).
  */
-export function carreraAPlan(c: Carrera, universidad: Universidad, facultad: string): PlanCatalogo {
+export function carreraAPlan(
+  c: Carrera,
+  universidad: Universidad,
+  facultad: string,
+  autoria: Pick<PlanCatalogo, "creadoPor" | "verificado"> = { verificado: true },
+): PlanCatalogo {
   const materias: Materia[] = c.materias.map((m) => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { fecha, ...resto } = m;
@@ -61,5 +66,6 @@ export function carreraAPlan(c: Carrera, universidad: Universidad, facultad: str
     materias,
     correlatividades: c.correlatividades,
     actualizadoEn: new Date().toISOString(),
+    ...autoria,
   };
 }

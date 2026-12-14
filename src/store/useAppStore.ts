@@ -16,7 +16,7 @@ import { estaAprobada } from "@/lib/estado";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function slugify(s: string): string {
+export function slugify(s: string): string {
   return s
     .toLowerCase()
     .normalize("NFD")
@@ -278,7 +278,8 @@ interface AppState {
   loadSeedPlan: (plan: Carrera) => "loaded" | "exists";
   setFocusMateria: (codigo: string | null) => void;
   setAlumno: (alumno: Alumno | null) => void;
-  importPlan: (result: PlanParseResult, replace?: boolean) => ImportPlanResult;
+  /** `idFijo`: el id del plan del catálogo (si no, sale del nombre + versión). */
+  importPlan: (result: PlanParseResult, replace?: boolean, idFijo?: string) => ImportPlanResult;
   importHistoria: (entradas: EntradaHistoria[], alumno?: Alumno | null) => ResumenImportHistoria;
   importOferta: (list: MateriaOferta[]) => void;
   setCarreraActiva: (id: string) => void;
@@ -354,9 +355,9 @@ export const useAppStore = create<AppState>()(
 
       setAlumno: (alumno) => set({ alumno, updatedAt: new Date().toISOString() }),
 
-      importPlan: (result, replace = false) => {
+      importPlan: (result, replace = false, idFijo) => {
         const { carrera: base, alumno } = result;
-        const id = carreraId(base.nombre, base.version);
+        const id = idFijo ?? carreraId(base.nombre, base.version);
         const { carreras, historia } = get();
         const existe = carreras.find((c) => c.id === id);
 

@@ -113,6 +113,10 @@ export interface PlanParseResult {
   alumno: Alumno | null;
   /** Correlativas que trae el archivo (el PDF de UNLAM sí, el XLS del SIU no). */
   correlatividades?: Record<string, string[]>;
+  /** De qué archivo salió. */
+  formato?: "siu" | "pdf" | "plantilla";
+  /** Filas descartadas o corregidas al leer (solo la plantilla). */
+  avisos?: string[];
 }
 
 /**
@@ -132,6 +136,13 @@ export interface PlanCatalogo {
   materias: Materia[];
   correlatividades: Record<string, string[]>;
   actualizadoEn: string; // ISO
+  /** Uid de quien lo publicó. Los planes viejos no lo tienen. */
+  creadoPor?: string;
+  /**
+   * false = lo aportó un usuario y el admin todavía no lo revisó. Ausente o
+   * true = verificado (los que publica el admin).
+   */
+  verificado?: boolean;
 }
 
 /** Universidad del catálogo (Firestore `universidades/{id}`), la carga el admin. */
@@ -141,6 +152,9 @@ export interface Universidad {
   sigla: string;
   /** Facultades, institutos o departamentos donde se agrupan sus carreras. */
   facultades: string[];
+  creadoPor?: string;
+  /** Igual que en PlanCatalogo: false = aportada por un usuario, sin revisar. */
+  verificado?: boolean;
 }
 
 /** Franja horaria de una comisión. `dia`: 1 = lunes … 6 = sábado. */

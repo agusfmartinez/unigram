@@ -12,8 +12,12 @@ rules_version = '2';
 //   universidades/{id} → universidad con sus facultades.
 //   planes/{id}   → plan de estudios con correlativas.
 //   ofertas/{id}  → comisiones y horarios de un plan en un cuatrimestre.
-//                   Todos los lee cualquiera (también sin sesión) y los
-//                   escribe solo un admin.
+//                   Todos los lee cualquiera (también sin sesión).
+//
+// Universidades y planes los puede aportar cualquier usuario con sesión: se
+// crean con creadoPor = su uid y verificado = false. Nadie pisa lo ajeno:
+// quien lo creó puede corregirlo (sin verificarlo él mismo) y el admin puede
+// todo. Borrar, solo el admin. Las ofertas siguen siendo solo del admin.
 //   admins/{uid}  → existe = ese usuario es admin. Se crea A MANO desde la
 //                   consola de Firebase: la app no puede escribirlo.
 service cloud.firestore {
@@ -41,12 +45,16 @@ service cloud.firestore {
 
     match /planes/{id} {
       allow read: if true;
-      allow write: if esAdmin();
+      allow create: if esAdmin() || aporteNuevo();
+      allow update: if esAdmin() || correccionPropia();
+      allow delete: if esAdmin();
     }
 
     match /universidades/{id} {
       allow read: if true;
-      allow write: if esAdmin();
+      allow create: if esAdmin() || aporteNuevo();
+      allow update: if esAdmin() || correccionPropia();
+      allow delete: if esAdmin();
     }
 
     match /ofertas/{id} {
@@ -56,6 +64,22 @@ service cloud.firestore {
 
     function esDuenio(uid) {
       return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Alta por un usuario: a su nombre y sin verificar.
+    function aporteNuevo() {
+      return request.auth != null
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.verificado == false;
+    }
+
+    // Cambio de quien lo aportó: sigue a su nombre y sin verificar.
+    function correccionPropia() {
+      return request.auth != null
+        && resource.data.get('creadoPor', '') == request.auth.uid
+        && resource.data.get('verificado', true) == false
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.verificado == false;
     }
 
     function esAdmin() {
