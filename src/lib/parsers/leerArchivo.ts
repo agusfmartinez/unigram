@@ -3,13 +3,14 @@ import { parsePlanEstudios } from "./parsePlanEstudios";
 import { readSheetRows } from "./xls";
 import { parseHistoriaAcademica, type HistoriaParseResult } from "./parseHistoriaAcademica";
 
-// Elige el parser según el archivo: XLS del SIU Guaraní o PDF (formato UNLAM).
+// Elige el parser según el archivo: XLS del SIU Guaraní, plantilla o PDF
+// (reporte del SIU o plan publicado en la web; ver parsePlanPdf).
 // Los de PDF se cargan recién cuando hacen falta.
 
 export const esPdf = (file: File) =>
   file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
-/** Plan de estudios: PDF de UNLAM, plantilla de Unigram o XLS del SIU. */
+/** Plan de estudios: PDF, plantilla de Unigram o XLS del SIU. */
 export async function leerPlan(file: File): Promise<PlanParseResult> {
   if (esPdf(file)) {
     const { parsePlanPdf } = await import("./parsePlanPdf");
