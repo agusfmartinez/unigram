@@ -1,18 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  FileText,
-  BarChart3,
-  Trash2,
-  Download,
-  Upload,
-  CheckCircle2,
-  Loader2,
-  Plus,
-  Cloud,
-} from "lucide-react";
+import { useRef, useState } from "react";
+import { Trash2, Download, Upload, Loader2, Plus, Cloud } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -31,14 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { leerHistoria } from "@/lib/parsers/leerArchivo";
-import {
-  slugify,
-  useActiveCarrera,
-  useAppStore,
-  useHasData,
-  type ResumenImportHistoria,
-} from "@/store/useAppStore";
+import { useAppStore, useHasData, type ResumenImportHistoria } from "@/store/useAppStore";
 import { planACarrera } from "@/lib/plantillas";
 import { universidadDe, useCatalogo } from "@/store/useCatalogo";
 import { GoogleIcon } from "@/components/GoogleIcon";
@@ -46,31 +28,16 @@ import { EstadoIcono } from "@/components/cuenta/CuentaBoton";
 import { entrar, hayFirebase, salir, useCuenta } from "@/store/useCuenta";
 import type { PageId } from "@/components/layout/nav";
 import { AgregarPlanDialog } from "@/components/plan/AgregarPlanDialog";
-
-type Tipo = "historia";
+import { CargarHistoria } from "@/components/historia/CargarHistoria";
 
 export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
-  const importHistoria = useAppStore((s) => s.importHistoria);
   const carreras = useAppStore((s) => s.carreras);
   const removeCarrera = useAppStore((s) => s.removeCarrera);
   const clearAll = useAppStore((s) => s.clearAll);
   const exportBackup = useAppStore((s) => s.exportBackup);
   const importBackup = useAppStore((s) => s.importBackup);
   const loadSeedPlan = useAppStore((s) => s.loadSeedPlan);
-  const alumno = useAppStore((s) => s.alumno);
-  const setAlumno = useAppStore((s) => s.setAlumno);
   const hasData = useHasData();
-
-  const [nombre, setNombre] = useState("");
-  const [legajo, setLegajo] = useState("");
-  useEffect(() => {
-    setNombre(alumno?.nombre ?? "");
-    setLegajo(alumno?.legajo ?? "");
-  }, [alumno]);
-
-  const saveAlumno = () => {
-    setAlumno(nombre.trim() ? { nombre: nombre.trim(), legajo: legajo.trim() } : null);
-  };
 
   // Diálogos (reemplazan window.alert / window.confirm).
   const [confirmData, setConfirmData] = useState<{
@@ -94,16 +61,6 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const [resumen, setResumen] = useState<ResumenImportHistoria | null>(null);
   const [avisosHistoria, setAvisosHistoria] = useState<string[]>([]);
-  const carreraActiva = useActiveCarrera();
-  const descargarHistoria = async () => {
-    if (!carreraActiva) return;
-    const { descargarPlantillaHistoria } = await import("@/lib/parsers/plantillaHistoria");
-    await descargarPlantillaHistoria(
-      `historia-${slugify(carreraActiva.nombre)}`,
-      carreraActiva.materias,
-    );
-  };
-
   // Agregar carrera: universidad → plan del catálogo (o importar XLS).
   const [agregando, setAgregando] = useState(false);
   const [nuevoPlan, setNuevoPlan] = useState(false);
@@ -147,29 +104,6 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     } else setUniElegida(value);
   };
 
-  const [loading, setLoading] = useState<Record<Tipo, boolean>>({ historia: false });
-  const [done, setDone] = useState<Record<Tipo, boolean>>({ historia: false });
-
-  const handleFile = async (file: File, tipo: Tipo) => {
-    setLoading((p) => ({ ...p, [tipo]: true }));
-    try {
-      const { entradas, alumno, codigos, avisos } = await leerHistoria(file);
-      // La plantilla cubre solo las materias de una carrera: se reemplazan esas
-      // y se conserva el resto de la historia (otras carreras, plan anterior).
-      const cubiertas = new Set(codigos ?? []);
-      const historiaFinal = codigos
-        ? [...useAppStore.getState().historia.filter((h) => !cubiertas.has(h.codigo)), ...entradas]
-        : entradas;
-      setResumen(importHistoria(historiaFinal, alumno));
-      setAvisosHistoria(avisos ?? []);
-      setDone((p) => ({ ...p, [tipo]: true }));
-    } catch (err) {
-      setAviso("Error al leer el archivo: " + (err as Error).message);
-    } finally {
-      setLoading((p) => ({ ...p, [tipo]: false }));
-    }
-  };
-
   const downloadBackup = () => {
     const blob = new Blob([exportBackup()], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -196,7 +130,6 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     );
     if (ok) {
       clearAll();
-      setDone({ historia: false });
     }
   };
 
@@ -216,30 +149,8 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
 
   return (
     <div className="space-y-6">
-      {/* Perfil: datos del alumno + cuenta */}
-      <div className="grid gap-4 lg:grid-cols-2">
-      {/* 1) Datos del alumno (el XLS de historia no los trae) */}
-      <Card>
-        <CardContent className="space-y-3">
-          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Datos del alumno
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="flex-1 space-y-1.5" style={{ minWidth: 200 }}>
-              <Label>Nombre</Label>
-              <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre y apellido" />
-            </div>
-            <div className="w-40 space-y-1.5">
-              <Label>Legajo</Label>
-              <Input value={legajo} onChange={(e) => setLegajo(e.target.value)} placeholder="Legajo" />
-            </div>
-            <Button variant="outline" onClick={saveAlumno}>
-              Guardar
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-      {/* 5) Cuenta y sincronización */}
+      {/* Cuenta + carrera, lado a lado */}
+      <div className="grid items-stretch gap-4 lg:grid-cols-2">
       {hayFirebase && (
         <Card>
           <CardContent className="space-y-3">
@@ -257,7 +168,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
                 <p className="text-xs text-muted-foreground">
                   Tus cambios se guardan solos en la nube y aparecen en todos tus dispositivos.
                 </p>
-                <Button variant="outline" onClick={() => salir()}>
+                <Button variant="outline" className="w-fit" onClick={() => salir()}>
                   Cerrar sesión
                 </Button>
               </>
@@ -267,7 +178,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
                   Iniciá sesión con Google para guardar tus datos en la nube y usarlos en cualquier
                   dispositivo. Sin sesión, todo queda solo en este navegador.
                 </p>
-                <Button onClick={iniciarSesion} disabled={!cuentaLista || entrando}>
+                <Button className="w-fit" onClick={iniciarSesion} disabled={!cuentaLista || entrando}>
                   {entrando ? (
                     <Loader2 className="size-4 animate-spin" />
                   ) : (
@@ -281,9 +192,8 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           </CardContent>
         </Card>
       )}
-      </div>
 
-      {/* 2) Carrera en curso */}
+      {/* Carrera en curso */}
       <Card>
         <CardContent className="space-y-3">
           <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -371,9 +281,9 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
             </Button>
           )}
 
-          
         </CardContent>
       </Card>
+      </div>
 
       {/* Importar la historia académica */}
       <section className="space-y-4 pt-2">
@@ -384,43 +294,13 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
             plan no se toca.
           </p>
         </div>
-      {/* 3) Importadores */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <DropZone
-          tipo="historia"
-          label="Historia académica"
-          icon={BarChart3}
-          loading={loading.historia}
-          done={done.historia}
-          onFile={handleFile}
+        <CargarHistoria
+          onListo={(r, avisos) => {
+            setResumen(r);
+            setAvisosHistoria(avisos);
+          }}
+          onError={setAviso}
         />
-        {/* 4) De dónde sacar el archivo */}
-        <div className="flex flex-col justify-center gap-3 rounded-xl bg-card px-5 py-4 text-sm ring-1 ring-border">
-          <div>
-            <strong className="font-semibold">Desde SIU Guaraní</strong>
-            <p className="mt-0.5 text-muted-foreground">
-              Reportes → Historia académica → Exportar a Excel, y subí ese archivo.
-            </p>
-          </div>
-          <div>
-            <strong className="font-semibold">Desde plantilla</strong>
-            <p className="mt-0.5 text-muted-foreground">
-              Descargá la plantilla con las materias de tu carrera, completá estado, nota y fecha, y
-              subila acá.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2"
-              onClick={descargarHistoria}
-              disabled={!carreraActiva}
-              title={carreraActiva ? undefined : "Primero agregá tu carrera"}
-            >
-              <Download className="size-3.5" /> Descargar plantilla
-            </Button>
-          </div>
-        </div>
-      </div>
       </section>
 
       {/* Respaldo */}
@@ -615,77 +495,6 @@ function GrupoResumen({
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-interface DropZoneProps {
-  tipo: Tipo;
-  label: string;
-  desc?: string;
-  icon: typeof FileText;
-  loading: boolean;
-  done: boolean;
-  onFile: (file: File, tipo: Tipo) => void;
-}
-
-function DropZone({ tipo, label, desc, icon: Icon, loading, done, onFile }: DropZoneProps) {
-  const ref = useRef<HTMLInputElement>(null);
-  const [dragOver, setDragOver] = useState(false);
-
-  return (
-    <div
-      onClick={() => ref.current?.click()}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragOver(true);
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDragOver(false);
-        const f = e.dataTransfer.files[0];
-        if (f) onFile(f, tipo);
-      }}
-      className={cn(
-        "cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition-colors",
-        done
-          ? "border-aprobado/40 bg-aprobado/5"
-          : dragOver
-            ? "border-primary bg-primary/5"
-            : "border-border hover:border-primary hover:bg-primary/5",
-      )}
-    >
-      <div className="mb-3 flex justify-center">
-        {done ? (
-          <CheckCircle2 className="size-9 text-aprobado" />
-        ) : loading ? (
-          <Loader2 className="size-9 animate-spin text-primary" />
-        ) : (
-          <Icon className="size-9 text-muted-foreground" />
-        )}
-      </div>
-      <div className="text-sm font-semibold">{done ? `${label} cargado` : label}</div>
-      {(done || desc) && (
-        <div className="mt-1 text-xs text-muted-foreground">
-          {done ? "Procesado · Clic para reemplazar" : desc}
-        </div>
-      )}
-      {!done && !loading && (
-        <Badge variant="secondary" className="mt-3">
-          Seleccionar archivo
-        </Badge>
-      )}
-      <input
-        ref={ref}
-        type="file"
-        accept=".xls,.xlsx,.pdf"
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files?.[0]) onFile(e.target.files[0], tipo);
-          e.target.value = "";
-        }}
-      />
     </div>
   );
 }

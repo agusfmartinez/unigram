@@ -329,7 +329,7 @@ interface AppState {
   setAlumno: (alumno: Alumno | null) => void;
   /** `idFijo`: el id del plan del catálogo (si no, sale del nombre + versión). */
   importPlan: (result: PlanParseResult, replace?: boolean, idFijo?: string) => ImportPlanResult;
-  importHistoria: (entradas: EntradaHistoria[], alumno?: Alumno | null) => ResumenImportHistoria;
+  importHistoria: (entradas: EntradaHistoria[]) => ResumenImportHistoria;
   setCarreraActiva: (id: string) => void;
   updateMateria: (carreraId: string, materiaId: string, patch: Partial<Materia>) => void;
   updateCursada: (carreraId: string, materiaId: string, patch: Partial<Cursada>) => void;
@@ -408,7 +408,7 @@ export const useAppStore = create<AppState>()(
       setAlumno: (alumno) => set({ alumno, updatedAt: new Date().toISOString() }),
 
       importPlan: (result, replace = false, idFijo) => {
-        const { carrera: base, alumno } = result;
+        const { carrera: base } = result;
         const id = idFijo ?? carreraId(base.nombre, base.version);
         const { carreras, historia } = get();
         const existe = carreras.find((c) => c.id === id);
@@ -436,18 +436,16 @@ export const useAppStore = create<AppState>()(
             ? carreras.map((c) => (c.id === id ? nueva : c))
             : [...carreras, nueva],
           carreraActivaId: id,
-          alumno: alumno ?? get().alumno,
           updatedAt: new Date().toISOString(),
         });
 
         return { status: existe ? "replaced" : "imported", id };
       },
 
-      importHistoria: (entradas, alumno) => {
+      importHistoria: (entradas) => {
         const antes = get().carreras;
         set((s) => ({
           historia: entradas,
-          alumno: alumno ?? s.alumno,
           carreras: s.carreras.map((c) => {
             const materias = mergeEstados(c.materias, entradas);
             return { ...c, materias, cursadas: prunearCursadas(materias, c.cursadas) };
@@ -587,7 +585,7 @@ export const useAppStore = create<AppState>()(
             ),
             carreraActivaId: data.carreraActivaId ?? data.carreras[0]?.id ?? null,
             historia: data.historia ?? [],
-            alumno: data.alumno ?? null,
+            alumno: null,
             // Conserva la fecha del backup (para comparar en la sincronización).
             updatedAt: data.updatedAt ?? new Date().toISOString(),
           });
@@ -599,18 +597,20 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "unigram-state",
-      version: 6,
+      version: 7,
       // v1→v2: cursada aparte del plan. v2→v3: rellenar `nombreAnterior` desde
       // la plantilla sin perder datos del usuario. v3→v4: sumar materias nuevas
       // de la plantilla (ej. ACA EF_TI19b) cruzadas con la historia. v4→v5:
       // catálogo ACA completo + categoría SACAU (UC/EF) en cada actividad.
       // v5→v6: ACA aprobadas en la historia sin nota numérica ("C").
+      // v6→v7: fuera el nombre y legajo del alumno (no se usan más).
       migrate: (persisted) => {
         const s = persisted as { carreras?: Carrera[]; historia?: EntradaHistoria[] } | undefined;
         if (s && Array.isArray(s.carreras)) {
           const historia = s.historia ?? [];
           s.carreras = s.carreras.map((c) => normalizarCarrera(c, historia));
         }
+        if (s) (s as { alumno?: unknown }).alumno = null;
         return s as AppState;
       },
     },

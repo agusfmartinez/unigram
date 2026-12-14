@@ -375,7 +375,9 @@ function arrancarSync(uid: string) {
       (snap) => {
         const d = snap.data();
         s.nube.usuario = d
-          ? { alumno: (d.alumno as Alumno | null) ?? null, updatedAt: (d.updatedAt as string) ?? "" }
+          ? // El nombre y legajo que guardaban versiones viejas se ignoran (y
+            // se pisan con null en la próxima subida).
+            { alumno: null, updatedAt: (d.updatedAt as string) ?? "" }
           : null;
         alCambiarNube("usuario", snap.metadata.hasPendingWrites, snap.metadata.fromCache);
       },

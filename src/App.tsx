@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { FolderOpen, Menu } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { FolderOpen, Loader2, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import { Admin } from "@/pages/Admin";
 import { useCuenta } from "@/store/useCuenta";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { ConflictoSync } from "@/components/cuenta/ConflictoSync";
+import { Bienvenida } from "@/components/bienvenida/Bienvenida";
 import { useActiveCarrera, useHasData } from "@/store/useAppStore";
 import { useFunciones } from "@/store/useCatalogo";
 
@@ -30,6 +31,20 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [booted, setBooted] = useState(false);
+
+  // Asistente de bienvenida: se abre cuando no hay datos (primera vez, o después
+  // de borrar todo), una vez que se sabe si hay sesión y la nube respondió. Queda
+  // abierto hasta terminarlo aunque en el medio aparezcan datos (paso 3).
+  const cuentaLista = useCuenta((s) => s.listo);
+  const cargandoNube = useCuenta((s) => s.estado === "cargando");
+  const [asistente, setAsistente] = useState(false);
+  useEffect(() => {
+    if (!asistente && cuentaLista && !cargandoNube && !hasData) setAsistente(true);
+  }, [asistente, cuentaLista, cargandoNube, hasData]);
+  const finAsistente = useCallback(() => {
+    setAsistente(false);
+    setPage("dashboard");
+  }, []);
 
   // Al abrir: si hay datos, ir al dashboard; si no, quedarse en Importar para
   // que el usuario cargue su carrera. No se carga nada por defecto.
@@ -80,6 +95,14 @@ export default function App() {
         return esAdmin ? <Admin /> : <Dashboard onNavigate={navigate} />;
     }
   };
+
+  if (asistente) return <Bienvenida onFin={finAsistente} />;
+  if (!hasData && (!cuentaLista || cargandoNube))
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
 
   return (
     <div className="flex min-h-screen">

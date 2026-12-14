@@ -1,6 +1,5 @@
 import { AlertCircle, Check, CloudOff, Loader2, LogOut, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAppStore } from "@/store/useAppStore";
 import { hayFirebase, salir, useCuenta, type EstadoSync } from "@/store/useCuenta";
 
 export const ESTADO_LABEL: Record<EstadoSync, string> = {
@@ -23,7 +22,7 @@ export function EstadoIcono({ estado, className }: { estado: EstadoSync; classNa
 
 /**
  * Botón de perfil del pie del sidebar: lleva a "Mis datos". Muestra la cuenta
- * de Google (foto, nombre, estado del sync) o, sin sesión, el alumno.
+ * de Google (foto, nombre, estado del sync) o, sin sesión, "Mis datos".
  */
 export function PerfilBoton({
   collapsed = false,
@@ -35,15 +34,14 @@ export function PerfilBoton({
   onClick: () => void;
 }) {
   const { usuario, estado } = useCuenta();
-  const alumno = useAppStore((s) => s.alumno);
 
-  const nombre = usuario?.nombre ?? alumno?.nombre ?? "Mis datos";
+  const nombre = usuario?.nombre ?? "Mis datos";
   const sub = usuario
     ? ESTADO_LABEL[estado]
     : hayFirebase
       ? "Iniciá sesión para sincronizar"
       : "Perfil y archivos";
-  const inicial = (usuario?.nombre ?? alumno?.nombre ?? "").trim().charAt(0).toUpperCase();
+  const inicial = (usuario?.nombre ?? "").trim().charAt(0).toUpperCase();
 
   return (
     <button
