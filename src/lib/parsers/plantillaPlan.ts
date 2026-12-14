@@ -16,12 +16,12 @@ const COLUMNAS = [
   "Título intermedio",
 ] as const;
 
+// Ejemplo genérico (va en la hoja Instrucciones; la hoja Plan viene vacía).
 const EJEMPLO: (string | number)[][] = [
-  ["101", "Matemática discreta", 1, "1", "", "Obligatoria", 4, "Sí"],
-  ["102", "Programación inicial", 1, "1", "", "Obligatoria", 6, "Sí"],
-  ["103", "Análisis matemático I", 1, "2", "101", "Obligatoria", 6, "Sí"],
-  ["201", "Estructuras de datos", 2, "Anual", "102, 103", "Obligatoria", 8, "No"],
-  ["901", "Inglés técnico", 2, "", "", "Electiva", 2, "No"],
+  ["101", "Materia A", 1, "1", "", "Obligatoria", 4, "Sí"],
+  ["102", "Materia B", 1, "2", "101", "Obligatoria", 4, "Sí"],
+  ["201", "Materia C", 2, "Anual", "101, 102", "Obligatoria", 6, "No"],
+  ["301", "Materia D", 3, "", "", "Electiva", 2, "No"],
 ];
 
 const INSTRUCCIONES = [
@@ -39,18 +39,20 @@ const INSTRUCCIONES = [
   ["Créditos u horas", "No", "Un número."],
   ["Título intermedio", "No", "Sí si cuenta para el título intermedio."],
   [""],
-  ["Borrá las filas de ejemplo antes de subirla."],
+  ["Ejemplo:"],
+  [...COLUMNAS],
+  ...EJEMPLO,
 ];
 
-/** Descarga la plantilla vacía (con filas de ejemplo) como .xlsx. */
+/** Descarga la plantilla como .xlsx: hoja Plan vacía + hoja Instrucciones con un ejemplo. */
 export async function descargarPlantilla(): Promise<void> {
   const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
-  const plan = XLSX.utils.aoa_to_sheet([[...COLUMNAS], ...EJEMPLO]);
+  const plan = XLSX.utils.aoa_to_sheet([[...COLUMNAS]]);
   plan["!cols"] = [8, 36, 6, 13, 18, 13, 16, 16].map((wch) => ({ wch }));
   XLSX.utils.book_append_sheet(wb, plan, "Plan");
   const ayuda = XLSX.utils.aoa_to_sheet(INSTRUCCIONES);
-  ayuda["!cols"] = [{ wch: 20 }, { wch: 12 }, { wch: 80 }];
+  ayuda["!cols"] = [{ wch: 20 }, { wch: 14 }, { wch: 80 }, { wch: 13 }, { wch: 18 }, { wch: 13 }, { wch: 16 }, { wch: 16 }];
   XLSX.utils.book_append_sheet(wb, ayuda, "Instrucciones");
   XLSX.writeFile(wb, "plantilla-plan-de-estudios.xlsx");
 }
