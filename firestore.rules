@@ -36,7 +36,7 @@ service cloud.firestore {
       // del id del doc o Firestore rechaza la consulta. La restricción va en escritura.
       match /datos/{doc} {
         allow read: if esDuenio(uid);
-        allow write: if esDuenio(uid) && doc in ['historia', 'oferta'];
+        allow write: if esDuenio(uid) && doc == 'historia';
       }
     }
 
