@@ -16,12 +16,13 @@ const COLUMNAS = [
   "Título intermedio",
 ] as const;
 
-// Ejemplo genérico (va en la hoja Instrucciones; la hoja Plan viene vacía).
+// Filas de ejemplo de la hoja Plan: genéricas, sin nombres de ninguna carrera.
 const EJEMPLO: (string | number)[][] = [
-  ["101", "Materia A", 1, "1", "", "Obligatoria", 4, "Sí"],
-  ["102", "Materia B", 1, "2", "101", "Obligatoria", 4, "Sí"],
-  ["201", "Materia C", 2, "Anual", "101, 102", "Obligatoria", 6, "No"],
-  ["301", "Materia D", 3, "", "", "Electiva", 2, "No"],
+  ["101", "Materia 1", 1, "1", "", "Obligatoria", 4, "Sí"],
+  ["102", "Materia 2", 1, "1", "", "Obligatoria", 6, "Sí"],
+  ["103", "Materia 3", 1, "2", "101", "Obligatoria", 6, "Sí"],
+  ["201", "Materia 4", 2, "Anual", "102, 103", "Obligatoria", 8, "No"],
+  ["202", "Materia 5", 2, "", "", "Electiva", 2, "No"],
 ];
 
 const INSTRUCCIONES = [
@@ -39,20 +40,18 @@ const INSTRUCCIONES = [
   ["Créditos u horas", "No", "Un número."],
   ["Título intermedio", "No", "Sí si cuenta para el título intermedio."],
   [""],
-  ["Ejemplo:"],
-  [...COLUMNAS],
-  ...EJEMPLO,
+  ["Borrá las filas de ejemplo (Materia 1, Materia 2…) antes de subirla."],
 ];
 
-/** Descarga la plantilla como .xlsx: hoja Plan vacía + hoja Instrucciones con un ejemplo. */
+/** Descarga la plantilla como .xlsx: hoja Plan (con filas de ejemplo) + Instrucciones. */
 export async function descargarPlantilla(): Promise<void> {
   const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
-  const plan = XLSX.utils.aoa_to_sheet([[...COLUMNAS]]);
+  const plan = XLSX.utils.aoa_to_sheet([[...COLUMNAS], ...EJEMPLO]);
   plan["!cols"] = [8, 36, 6, 13, 18, 13, 16, 16].map((wch) => ({ wch }));
   XLSX.utils.book_append_sheet(wb, plan, "Plan");
   const ayuda = XLSX.utils.aoa_to_sheet(INSTRUCCIONES);
-  ayuda["!cols"] = [{ wch: 20 }, { wch: 14 }, { wch: 80 }, { wch: 13 }, { wch: 18 }, { wch: 13 }, { wch: 16 }, { wch: 16 }];
+  ayuda["!cols"] = [{ wch: 20 }, { wch: 12 }, { wch: 80 }];
   XLSX.utils.book_append_sheet(wb, ayuda, "Instrucciones");
   XLSX.writeFile(wb, "plantilla-plan-de-estudios.xlsx");
 }
