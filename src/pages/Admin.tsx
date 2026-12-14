@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { carreraAPlan } from "@/lib/plantillas";
+import { cn } from "@/lib/utils";
 import { leerPlan } from "@/lib/parsers/leerArchivo";
 import { carreraId } from "@/store/useAppStore";
 import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
@@ -640,7 +641,7 @@ function PublicarPlan({
     if (!valor) return;
     const u = universidades.find((x) => x.id === valor.uniId);
     setUniId(valor.uniId);
-    setFacultad(existente?.facultad ?? u?.facultades[0] ?? "");
+    setFacultad(existente?.facultad ?? (u?.facultades.length === 1 ? u.facultades[0] : ""));
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valor]);
@@ -656,6 +657,7 @@ function PublicarPlan({
       await publicarPlan(
         carreraAPlan(origen, uni, facultad, { verificado: true, creadoPor: existente?.creadoPor }),
       );
+      await recordarFacultad(uni, facultad);
       onPublicado(`${origen.nombre} ${existente ? "actualizado" : "publicado"} en el catálogo.`);
       onClose();
     } catch (e) {
@@ -701,7 +703,25 @@ function PublicarPlan({
   );
 }
 
-/** Universidad (del catálogo) + facultad (de las de esa universidad). */
+/**
+ * Facultades conocidas de una universidad: las que tiene cargadas y las que
+ * usan sus planes publicados.
+ */
+function facultadesDe(uni: Universidad, planes: PlanCatalogo[], universidades: Universidad[]): string[] {
+  const usadas = planes
+    .filter((p) => universidadDe(p, universidades)?.id === uni.id)
+    .map((p) => p.facultad.trim());
+  return [...new Set([...uni.facultades, ...usadas].filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+/** Si la facultad es nueva para la universidad, la suma a su lista. */
+async function recordarFacultad(uni: Universidad, facultad: string): Promise<void> {
+  const f = facultad.trim();
+  if (!f || uni.facultades.some((x) => x.toLowerCase() === f.toLowerCase())) return;
+  await guardarUniversidad({ ...uni, facultades: [...uni.facultades, f] });
+}
+
+/** Universidad (del catálogo) + facultad (elegida de las conocidas o nueva). */
 function CamposUbicacion({
   uniId,
   setUniId,
@@ -714,8 +734,9 @@ function CamposUbicacion({
   setFacultad: (f: string) => void;
 }) {
   const universidades = useCatalogo((s) => s.universidades);
+  const planes = useCatalogo((s) => s.planes);
   const uni = universidades.find((u) => u.id === uniId);
-  const facultades = uni?.facultades ?? [];
+  const facultades = uni ? facultadesDe(uni, planes, universidades) : [];
 
   if (universidades.length === 0) {
     return (
@@ -734,7 +755,7 @@ function CamposUbicacion({
           onValueChange={(id) => {
             setUniId(id);
             const u = universidades.find((x) => x.id === id);
-            if (u && !u.facultades.includes(facultad)) setFacultad(u.facultades[0] ?? "");
+            if (u && !facultadesDe(u, planes, universidades).includes(facultad)) setFacultad("");
           }}
         >
           <SelectTrigger className="w-full">
@@ -751,27 +772,39 @@ function CamposUbicacion({
         </Select>
       </div>
       <div className="space-y-1.5">
-        <Label>Facultad / instituto</Label>
-        {facultades.length > 0 ? (
-          <Select value={facultades.includes(facultad) ? facultad : ""} onValueChange={setFacultad}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Elegí la facultad…" />
-            </SelectTrigger>
-            <SelectContent>
-              {facultades.map((f) => (
-                <SelectItem key={f} value={f}>
-                  {f}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : (
-          <Input
-            value={facultad}
-            onChange={(e) => setFacultad(e.target.value)}
-            placeholder={uni ? "Esta universidad no tiene facultades cargadas" : ""}
-            disabled={!uni}
-          />
+        <Label htmlFor="ubicacion-facultad">Facultad, instituto o departamento</Label>
+        <Input
+          id="ubicacion-facultad"
+          list="ubicacion-facultades"
+          value={facultad}
+          onChange={(e) => setFacultad(e.target.value)}
+          placeholder={
+            facultades.length > 0 ? "Elegí una de la lista o escribí una nueva" : "Escribila (queda guardada para la próxima)"
+          }
+          disabled={!uni}
+          autoComplete="off"
+        />
+        <datalist id="ubicacion-facultades">
+          {facultades.map((f) => (
+            <option key={f} value={f} />
+          ))}
+        </datalist>
+        {facultades.length > 0 && facultades.length <= 8 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {facultades.map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFacultad(f)}
+                className={cn(
+                  "rounded-md px-2 py-1 text-xs ring-1 ring-border transition-colors hover:bg-muted",
+                  f === facultad && "bg-primary/10 text-primary ring-primary/30",
+                )}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
         )}
       </div>
     </div>
@@ -806,6 +839,7 @@ function MoverPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: () =
         universidad: uni.nombre,
         facultad: facultad.trim(),
       });
+      await recordarFacultad(uni, facultad);
       onClose();
     } catch (e) {
       setError("No se pudo guardar: " + (e as Error).message);
