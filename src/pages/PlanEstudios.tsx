@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, GraduationCap, Pencil, ChevronDown } from "lucide-react";
+import { Search, GraduationCap, Pencil, ChevronDown, Download, FileUp } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,9 @@ import {
   codigosCompartidos,
 } from "@/store/useAppStore";
 import type { EstadoMateria, Materia, Nota } from "@/types";
+import { ReemplazarPlanDialog } from "@/components/plan/ReemplazarPlanDialog";
+import { usePermisoPlan } from "@/store/useCatalogo";
+import { slugify } from "@/store/useAppStore";
 
 type Filtro = "todas" | EstadoMateria;
 
@@ -54,6 +57,18 @@ export function PlanEstudios() {
   const [editing, setEditing] = useState<Materia | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [colapsados, setColapsados] = useState<Set<number>>(new Set());
+  const [reemplazando, setReemplazando] = useState(false);
+  const { puedeEditar: puedeEditarPlan } = usePermisoPlan(carrera?.id);
+
+  const descargarExcel = async () => {
+    if (!carrera) return;
+    const { exportarPlan } = await import("@/lib/parsers/plantillaPlan");
+    await exportarPlan(
+      `plan-${slugify(`${carrera.nombre} ${carrera.version}`)}`,
+      carrera.materias,
+      carrera.correlatividades ?? {},
+    );
+  };
 
   const toggleAnio = (a: number) =>
     setColapsados((prev) => {
@@ -186,8 +201,32 @@ export function PlanEstudios() {
               {porAnio.every((a) => colapsados.has(a.anio)) ? "Abrir todo" : "Colapsar todo"}
             </Button>
           )}
+          <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="flex-1 sm:flex-none"
+              onClick={descargarExcel}
+              title="Bajar el plan como planilla para editarlo en Excel"
+            >
+              <Download className="size-3.5" /> Descargar Excel
+            </Button>
+            {puedeEditarPlan && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="flex-1 sm:flex-none"
+                onClick={() => setReemplazando(true)}
+                title="Subir la planilla editada"
+              >
+                <FileUp className="size-3.5" /> Reemplazar con Excel
+              </Button>
+            )}
+          </div>
         </div>
       </div>
+
+      <ReemplazarPlanDialog carrera={reemplazando ? carrera : null} onClose={() => setReemplazando(false)} />
 
       {porAnio.map(({ anio, mats }) => (
         <Card key={anio} className="gap-3 py-3 sm:gap-6 sm:py-6">

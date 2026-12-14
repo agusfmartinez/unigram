@@ -3,7 +3,7 @@ import { persist } from "zustand/middleware";
 import type { OfertaCatalogo, PlanCatalogo, Universidad } from "@/types";
 import { setCatalogo } from "@/lib/plantillas";
 import { carreraId, useAppStore } from "@/store/useAppStore";
-import { hayFirebase } from "@/store/useCuenta";
+import { hayFirebase, useCuenta } from "@/store/useCuenta";
 
 // Catálogo compartido de planes (Firestore `planes`). Se guarda también en
 // localStorage: arranca al instante y sirve sin conexión. Cada vez que cambia,
@@ -190,6 +190,20 @@ export function useEsUnahur(): boolean {
     .join(" ")
     .toLowerCase();
   return texto.includes("unahur") || texto.includes("hurlingham");
+}
+
+/**
+ * ¿Puede este usuario cambiar el plan (materias, correlativas)? Un plan propio
+ * (fuera del catálogo), siempre. Uno del catálogo: el admin, o quien lo aportó
+ * mientras el admin no lo verificó.
+ */
+export function usePermisoPlan(carreraId: string | undefined): { enCatalogo: boolean; puedeEditar: boolean } {
+  const esAdmin = useCuenta((s) => s.esAdmin);
+  const uid = useCuenta((s) => s.usuario?.uid);
+  const plan = useCatalogo((s) => (carreraId ? s.planes.find((p) => p.id === carreraId) : undefined));
+  if (!plan) return { enCatalogo: false, puedeEditar: true };
+  const esAutor = !!uid && plan.creadoPor === uid && plan.verificado === false;
+  return { enCatalogo: true, puedeEditar: esAdmin || esAutor };
 }
 
 // ─── Aportes de usuarios ─────────────────────────────────────────────────────

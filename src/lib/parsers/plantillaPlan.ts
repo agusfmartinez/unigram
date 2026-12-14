@@ -56,6 +56,47 @@ export async function descargarPlantilla(): Promise<void> {
   XLSX.writeFile(wb, "plantilla-plan-de-estudios.xlsx");
 }
 
+/** "1er cuatrimestre" → "1", "Anual" → "Anual"; lo que no se reconoce, vacío. */
+export function cuatrimestreDe(periodo: string): string {
+  const p = norm(periodo);
+  if (p.includes("anual")) return "Anual";
+  if (/^(1|primer)/.test(p)) return "1";
+  if (/^(2|segundo)/.test(p)) return "2";
+  return "";
+}
+
+/**
+ * Descarga un plan con el formato de la plantilla, para editarlo en Excel y
+ * volver a subirlo.
+ */
+export async function exportarPlan(
+  nombreArchivo: string,
+  materias: Materia[],
+  correlatividades: Record<string, string[]>,
+): Promise<void> {
+  const XLSX = await import("xlsx");
+  const filas = [...materias]
+    .sort((a, b) => (a.anio ?? 99) - (b.anio ?? 99))
+    .map((m) => [
+      m.codigo,
+      m.nombre,
+      m.anio ?? "",
+      cuatrimestreDe(m.periodo),
+      (correlatividades[m.codigo] ?? []).join(", "),
+      m.esPrincipal ? "Obligatoria" : "Electiva",
+      m.creditos || "",
+      m.tituloIntermedio ? "Sí" : "No",
+    ]);
+  const wb = XLSX.utils.book_new();
+  const plan = XLSX.utils.aoa_to_sheet([[...COLUMNAS], ...filas]);
+  plan["!cols"] = [8, 40, 6, 13, 18, 13, 16, 16].map((wch) => ({ wch }));
+  XLSX.utils.book_append_sheet(wb, plan, "Plan");
+  const ayuda = XLSX.utils.aoa_to_sheet(INSTRUCCIONES.slice(0, -2));
+  ayuda["!cols"] = [{ wch: 20 }, { wch: 12 }, { wch: 80 }];
+  XLSX.utils.book_append_sheet(wb, ayuda, "Instrucciones");
+  XLSX.writeFile(wb, `${nombreArchivo}.xlsx`);
+}
+
 const norm = (v: unknown) =>
   String(v ?? "")
     .normalize("NFD")

@@ -136,6 +136,11 @@ export interface PlanCatalogo {
   materias: Materia[];
   correlatividades: Record<string, string[]>;
   actualizadoEn: string; // ISO
+  /**
+   * Códigos de materias que se quitaron al editar el plan: se borran de las
+   * cuentas que lo tienen (si el alumno no las tiene aprobadas ni en curso).
+   */
+  materiasQuitadas?: string[];
   /** Uid de quien lo publicó. Los planes viejos no lo tienen. */
   creadoPor?: string;
   /**

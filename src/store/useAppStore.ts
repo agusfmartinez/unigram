@@ -201,12 +201,63 @@ function correlativasDelCatalogo(c: Carrera): Carrera {
   return { ...c, correlatividades: plan.correlatividades };
 }
 
+/**
+ * Si el plan está en el catálogo, sus datos de plan mandan: nombre, año,
+ * cuatrimestre, tipo, créditos y módulo de cada materia (no el estado, la nota
+ * ni lo que edita el alumno: título intermedio y nombre anterior). Las materias
+ * que el plan quitó se borran, salvo que el alumno las tenga aprobadas o en curso.
+ */
+function materiasDelCatalogo(c: Carrera): Carrera {
+  const plan = planCatalogo(c.id);
+  if (!plan) return c;
+  const delPlan = new Map(plan.materias.map((m) => [m.codigo, m]));
+  const quitadas = new Set(plan.materiasQuitadas ?? []);
+  let changed = false;
+  const materias: Materia[] = [];
+  for (const m of c.materias) {
+    if (quitadas.has(m.codigo) && !delPlan.has(m.codigo) && m.estado === "pendiente") {
+      changed = true;
+      continue;
+    }
+    const p = delPlan.get(m.codigo);
+    if (!p) {
+      materias.push(m);
+      continue;
+    }
+    const sync: Materia = {
+      ...m,
+      nombre: p.nombre,
+      anio: p.anio,
+      periodo: p.periodo,
+      esPrincipal: p.esPrincipal,
+      tipo: p.tipo,
+      creditos: p.creditos,
+      modulo: p.modulo,
+      ...(p.categoriaAca ? { categoriaAca: p.categoriaAca } : {}),
+    };
+    const distinto =
+      sync.nombre !== m.nombre ||
+      sync.anio !== m.anio ||
+      sync.periodo !== m.periodo ||
+      sync.esPrincipal !== m.esPrincipal ||
+      sync.tipo !== m.tipo ||
+      sync.creditos !== m.creditos ||
+      sync.modulo !== m.modulo ||
+      sync.categoriaAca !== m.categoriaAca;
+    if (distinto) changed = true;
+    materias.push(distinto ? sync : m);
+  }
+  return changed ? { ...c, materias } : c;
+}
+
 /** Migra y completa una carrera venida de afuera (backup, nube o catálogo). */
 export const normalizarCarrera = (c: Carrera, historia: EntradaHistoria[] = []): Carrera =>
   correlativasDelCatalogo(
-    aprobarAcaDesdeHistoria(
-      completarDesdePlantilla(aplicarNombresAnteriores(migrarCarrera(c)), historia),
-      historia,
+    materiasDelCatalogo(
+      aprobarAcaDesdeHistoria(
+        completarDesdePlantilla(aplicarNombresAnteriores(migrarCarrera(c)), historia),
+        historia,
+      ),
     ),
   );
 
@@ -291,6 +342,11 @@ interface AppState {
   setSimulaciones: (carreraId: string, ofertaId: string, escenarios: EscenarioSim[]) => void;
   /** Aplica el catálogo de planes (recién cargado) a las carreras del usuario. */
   aplicarCatalogo: () => void;
+  /**
+   * Reemplaza las materias y correlativas de una carrera que no está en el
+   * catálogo (plan propio) con la plantilla editada. Conserva estados y notas.
+   */
+  reemplazarPlanLocal: (cid: string, materias: Materia[], correlatividades: Record<string, string[]>) => void;
   removeCarrera: (id: string) => void;
   clearAll: () => void;
   exportBackup: () => string;
@@ -474,6 +530,25 @@ export const useAppStore = create<AppState>()(
         // Igual que la plantilla: no es un cambio del usuario, no toca updatedAt.
         if (nuevas.some((c, i) => c !== carreras[i])) set({ carreras: nuevas });
       },
+
+      reemplazarPlanLocal: (cid, materias, correlatividades) =>
+        set((s) => ({
+          carreras: s.carreras.map((c) => {
+            if (c.id !== cid) return c;
+            const antes = new Set(c.materias.map((m) => m.codigo));
+            // Las nuevas se cruzan con la historia; las que ya estaban traen su estado.
+            const nuevas = mergeEstados(materias.filter((m) => !antes.has(m.codigo)), s.historia);
+            const porCodigo = new Map(nuevas.map((m) => [m.codigo, m]));
+            const lista = materias.map((m) => porCodigo.get(m.codigo) ?? m);
+            return {
+              ...c,
+              materias: lista,
+              correlatividades,
+              cursadas: prunearCursadas(lista, c.cursadas),
+            };
+          }),
+          updatedAt: new Date().toISOString(),
+        })),
 
       removeCarrera: (id) =>
         set((s) => {

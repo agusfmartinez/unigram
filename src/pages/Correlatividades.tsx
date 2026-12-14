@@ -25,8 +25,7 @@ import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import { cn } from "@/lib/utils";
 import { estadoMeta, estaAprobada } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
-import { useCuenta } from "@/store/useCuenta";
-import { guardarCorrelativasCatalogo, useCatalogo, useEnCatalogo } from "@/store/useCatalogo";
+import { guardarCorrelativasCatalogo, usePermisoPlan } from "@/store/useCatalogo";
 import type { Materia } from "@/types";
 
 interface Node extends Materia {
@@ -614,15 +613,7 @@ function Segmentado<T extends string | boolean>({
  */
 function usePermisoCorrelativas() {
   const carrera = useActiveCarrera();
-  const enCatalogo = useEnCatalogo(carrera?.id);
-  const esAdmin = useCuenta((s) => s.esAdmin);
-  const uid = useCuenta((s) => s.usuario?.uid);
-  // Quien aportó el plan lo puede corregir mientras el admin no lo verificó.
-  const esAutor = useCatalogo((s) => {
-    const p = s.planes.find((x) => x.id === carrera?.id);
-    return !!uid && p?.creadoPor === uid && p.verificado === false;
-  });
-  return { enCatalogo, puedeEditar: !enCatalogo || esAdmin || esAutor };
+  return usePermisoPlan(carrera?.id);
 }
 
 function CorrelativasEditor({
