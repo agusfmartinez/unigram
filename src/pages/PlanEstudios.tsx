@@ -105,10 +105,11 @@ export function PlanEstudios() {
       const okTecnico = !soloTecnico || m.tituloIntermedio;
       return okFiltro && okBusqueda && okTecnico;
     });
-    const anios = [...new Set(filtered.map((m) => m.anio).filter((a): a is number => a != null))].sort(
-      (a, b) => a - b,
+    // Sin año (ej. el PDF de UNLAM no lo trae) = grupo 0, al final.
+    const anios = [...new Set(filtered.map((m) => m.anio ?? 0))].sort(
+      (a, b) => (a || 99) - (b || 99),
     );
-    return anios.map((anio) => ({ anio, mats: filtered.filter((m) => m.anio === anio) }));
+    return anios.map((anio) => ({ anio, mats: filtered.filter((m) => (m.anio ?? 0) === anio) }));
   }, [materias, filtro, busqueda, soloTecnico]);
 
   if (!carrera) {
@@ -195,7 +196,7 @@ export function PlanEstudios() {
             onClick={() => toggleAnio(anio)}
           >
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <span className="text-xs font-semibold sm:text-sm">{anio}° Año</span>
+              <span className="text-xs font-semibold sm:text-sm">{anio ? `${anio}° Año` : "Sin año"}</span>
               <div className="flex flex-wrap gap-1.5 text-[10px] sm:gap-2 sm:text-xs">
                 <Badge variant="secondary">{mats.length} total</Badge>
                 <Badge variant="outline" className="bg-aprobado/15 text-aprobado border-aprobado/20">

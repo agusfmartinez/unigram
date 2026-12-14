@@ -121,10 +121,31 @@ export function Correlatividades() {
   const materias = carrera?.materias ?? [];
   const correlatividades = carrera?.correlatividades ?? {};
 
-  const principales = useMemo(
-    () => materias.filter((m) => m.esPrincipal && m.codigo && m.anio != null),
-    [materias],
-  );
+  // Columnas del mapa: el año de cada materia. Si el plan no trae años (PDF de
+  // UNLAM), se arman niveles por correlativas: 1 + el nivel más alto de las que
+  // pide. Si solo faltan algunos, esas van a una columna "Sin año" (0) al final.
+  const { principales, porNivel } = useMemo(() => {
+    const base = materias.filter((m) => m.esPrincipal && m.codigo);
+    const porNivel = base.length > 0 && base.every((m) => m.anio == null);
+    if (!porNivel) return { principales: base.map((m) => (m.anio == null ? { ...m, anio: 0 } : m)), porNivel };
+    const codigos = new Set(base.map((m) => m.codigo));
+    const nivel = new Map<string, number>();
+    const calcular = (codigo: string, visitando: Set<string>): number => {
+      const ya = nivel.get(codigo);
+      if (ya != null) return ya;
+      if (visitando.has(codigo)) return 1; // ciclo en correlativas: cortar
+      visitando.add(codigo);
+      const previas = (correlatividades[codigo] ?? []).filter((c) => codigos.has(c));
+      const n = 1 + Math.max(0, ...previas.map((c) => calcular(c, visitando)));
+      visitando.delete(codigo);
+      nivel.set(codigo, n);
+      return n;
+    };
+    return {
+      principales: base.map((m) => ({ ...m, anio: calcular(m.codigo, new Set()) })),
+      porNivel,
+    };
+  }, [materias, correlatividades]);
 
   // Pendientes que ya se pueden cursar (todas sus correlativas aprobadas o por
   // equivalencia) y, para las bloqueadas, qué correlativas les faltan.
@@ -155,7 +176,7 @@ export function Correlatividades() {
   const anios = useMemo(
     () =>
       [...new Set(enMapa.map((m) => m.anio).filter((a): a is number => a != null))].sort(
-        (a, b) => a - b,
+        (a, b) => (a || 99) - (b || 99),
       ),
     [enMapa],
   );
@@ -363,7 +384,7 @@ export function Correlatividades() {
                   fontWeight="600"
                   style={{ fill: "var(--muted-foreground)" }}
                 >
-                  {anio}° Año
+                  {anio === 0 ? "Sin año" : porNivel ? `Nivel ${anio}` : `${anio}° Año`}
                 </text>
                 <line x1={x1} y1={38} x2={x2} y2={38} style={{ stroke: "var(--border)" }} />
               </g>
