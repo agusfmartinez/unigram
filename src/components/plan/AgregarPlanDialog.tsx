@@ -346,13 +346,8 @@ export function AgregarPlanDialog({ open, onClose, universidadInicial, onListo }
               ) : (
                 <FileUp className="size-5 shrink-0 text-muted-foreground" />
               )}
-              <span className="min-w-0">
-                <span className="block truncate font-medium">
-                  {archivo ? archivo.nombre : "Elegir archivo"}
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  XLS del SIU Guaraní, PDF de UNLAM o la plantilla completada.
-                </span>
+              <span className="min-w-0 truncate font-medium">
+                {archivo ? archivo.nombre : "Elegir archivo"}
               </span>
             </button>
             <input
@@ -412,7 +407,7 @@ export function AgregarPlanDialog({ open, onClose, universidadInicial, onListo }
             Cancelar
           </Button>
           <Button onClick={agregar} disabled={!puede}>
-            {ocupado ? "Guardando…" : usuario ? "Publicar y agregar" : "Agregar en este navegador"}
+            {ocupado ? "Guardando…" : usuario ? "Publicar y agregar" : "Agregar"}
           </Button>
         </DialogFooter>
       </DialogContent>
