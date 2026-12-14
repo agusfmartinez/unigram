@@ -5,7 +5,6 @@ rules_version = '2';
 //   usuarios/{uid}                → { alumno, updatedAt, version }
 //   usuarios/{uid}/carreras/{id}  → una carrera (plan + estados + cursadas)
 //   usuarios/{uid}/datos/historia → historia académica
-//   usuarios/{uid}/datos/oferta   → oferta del cuatrimestre
 //
 // Catálogo compartido (sin datos personales):
 //
@@ -14,10 +13,10 @@ rules_version = '2';
 //   ofertas/{id}  → comisiones y horarios de un plan en un cuatrimestre.
 //                   Todos los lee cualquiera (también sin sesión).
 //
-// Universidades y planes los puede aportar cualquier usuario con sesión: se
-// crean con creadoPor = su uid y verificado = false. Nadie pisa lo ajeno:
-// quien lo creó puede corregirlo (sin verificarlo él mismo) y el admin puede
-// todo. Borrar, solo el admin. Las ofertas siguen siendo solo del admin.
+// Universidades, planes y ofertas los puede aportar cualquier usuario con
+// sesión: se crean con creadoPor = su uid y verificado = false. Nadie pisa lo
+// ajeno: quien lo creó puede corregirlo (sin verificarlo él mismo) y el admin
+// puede todo. Borrar, solo el admin.
 //   admins/{uid}  → existe = ese usuario es admin. Se crea A MANO desde la
 //                   consola de Firebase: la app no puede escribirlo.
 service cloud.firestore {
@@ -59,7 +58,9 @@ service cloud.firestore {
 
     match /ofertas/{id} {
       allow read: if true;
-      allow write: if esAdmin();
+      allow create: if esAdmin() || aporteNuevo();
+      allow update: if esAdmin() || correccionPropia();
+      allow delete: if esAdmin();
     }
 
     function esDuenio(uid) {

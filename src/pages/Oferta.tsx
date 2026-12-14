@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Copy, Plus, Search, Trash2, X } from "lucide-react";
+import { CalendarClock, CalendarDays, Copy, Plus, Search, Trash2, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { EmptyState } from "@/components/EmptyState";
+import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
 import { cn } from "@/lib/utils";
 import { estaAprobada } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
@@ -93,6 +94,8 @@ export function Oferta() {
   const ofertas = useMemo(() => ofertasDePlan(ofertasTodas, carrera?.id), [ofertasTodas, carrera?.id]);
   const [ofertaId, setOfertaId] = useState("");
   const oferta = ofertas.find((o) => o.id === ofertaId) ?? ofertas[0];
+  const plan = useCatalogo((s) => s.planes.find((p) => p.id === carrera?.id));
+  const [cargando, setCargando] = useState(false);
 
   const [busqueda, setBusqueda] = useState("");
   const [soloCursables, setSoloCursables] = useState(true);
@@ -269,7 +272,17 @@ export function Oferta() {
       <EmptyState
         icon={CalendarDays}
         title="Todavía no hay oferta cargada"
-        text="Cuando se publique la oferta de comisiones de tu carrera, vas a poder armar tu semana acá."
+        text="Cargá los horarios de tu carrera (comisiones, días y horas) para armar tu semana acá."
+        action={
+          plan && (
+            <>
+              <Button onClick={() => setCargando(true)}>
+                <CalendarClock className="size-4" /> Cargar horarios
+              </Button>
+              <CargarOfertaDialog plan={cargando ? plan : null} onClose={() => setCargando(false)} />
+            </>
+          )
+        }
       />
     );
   }
@@ -412,7 +425,19 @@ export function Oferta() {
             <Trash2 className="size-3.5" /> {escenarios.length === 1 ? "Vaciar" : "Borrar"}
           </Button>
         </div>
+        {plan && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="sm:ml-auto"
+            onClick={() => setCargando(true)}
+            title="Ver, descargar o cargar los horarios de la carrera"
+          >
+            <CalendarClock className="size-3.5" /> Horarios
+          </Button>
+        )}
       </div>
+      <CargarOfertaDialog plan={cargando ? (plan ?? null) : null} onClose={() => setCargando(false)} />
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(340px,420px)_1fr]">
         {/* Materias ofertadas */}

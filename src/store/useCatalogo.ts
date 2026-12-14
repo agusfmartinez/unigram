@@ -127,6 +127,14 @@ export async function verificarPlan(id: string): Promise<void> {
   }));
 }
 
+export async function verificarOferta(id: string): Promise<void> {
+  const m = await modulo();
+  await m.verificar("ofertas", id);
+  useCatalogo.setState((s) => ({
+    ofertas: s.ofertas.map((o) => (o.id === id ? { ...o, verificado: true } : o)),
+  }));
+}
+
 export async function verificarUniversidad(id: string): Promise<void> {
   const m = await modulo();
   await m.verificar("universidades", id);

@@ -170,7 +170,8 @@ export interface ComisionOferta {
 
 /**
  * Oferta de un cuatrimestre para un plan (Firestore `ofertas/{id}`). La carga
- * el admin desde el Excel; la leen todos.
+ * el admin o cualquier usuario (planilla de la facultad o plantilla de
+ * horarios); la leen todos.
  */
 export interface OfertaCatalogo {
   id: string; // `${planId}__${cuatrimestre}`
@@ -178,6 +179,10 @@ export interface OfertaCatalogo {
   cuatrimestre: string; // "2026-1C"
   comisiones: ComisionOferta[];
   publicadoEn: string; // ISO
+  /** uid de quien la cargó (si la cargó un usuario). */
+  creadoPor?: string;
+  /** false = aporte de un usuario sin revisar; ausente o true = verificada. */
+  verificado?: boolean;
 }
 
 /** Un armado posible de la inscripción: comisión elegida por código de materia. */

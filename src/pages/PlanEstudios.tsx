@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, GraduationCap, Pencil, ChevronDown, Download, FileUp } from "lucide-react";
+import { Search, GraduationCap, Pencil, ChevronDown, Download, FileUp, CalendarClock } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,9 @@ import {
 } from "@/store/useAppStore";
 import type { EstadoMateria, Materia, Nota } from "@/types";
 import { ReemplazarPlanDialog } from "@/components/plan/ReemplazarPlanDialog";
-import { usePermisoPlan } from "@/store/useCatalogo";
+import { useCatalogo, useFunciones, usePermisoPlan } from "@/store/useCatalogo";
+import { useCuenta } from "@/store/useCuenta";
+import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
 import { slugify } from "@/store/useAppStore";
 
 type Filtro = "todas" | EstadoMateria;
@@ -60,6 +62,12 @@ export function PlanEstudios() {
   const [colapsados, setColapsados] = useState<Set<number>>(new Set());
   const [reemplazando, setReemplazando] = useState(false);
   const { puedeEditar: puedeEditarPlan } = usePermisoPlan(carrera?.id);
+  // Horarios: solo para planes del catálogo, con sesión. Si ya hay, se ven
+  // desde el simulador; acá se ofrece cargarlos.
+  const planCatalogo = useCatalogo((s) => s.planes.find((p) => p.id === carrera?.id));
+  const conSesion = useCuenta((s) => !!s.usuario);
+  const { simulador } = useFunciones();
+  const [cargandoHorarios, setCargandoHorarios] = useState(false);
 
   const descargarExcel = async () => {
     if (!carrera) return;
@@ -249,11 +257,26 @@ export function PlanEstudios() {
                 <FileUp className="size-3.5" /> Reemplazar con Excel
               </Button>
             )}
+            {planCatalogo && conSesion && !simulador && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="flex-1 sm:flex-none"
+                onClick={() => setCargandoHorarios(true)}
+                title="Cargar comisiones y horarios para usar el simulador de inscripción"
+              >
+                <CalendarClock className="size-3.5" /> Cargar horarios
+              </Button>
+            )}
           </div>
         </div>
       </div>
 
       <ReemplazarPlanDialog carrera={reemplazando ? carrera : null} onClose={() => setReemplazando(false)} />
+      <CargarOfertaDialog
+        plan={cargandoHorarios ? (planCatalogo ?? null) : null}
+        onClose={() => setCargandoHorarios(false)}
+      />
 
       {porAnio.map(({ anio, mats }) => (
         <Card key={anio} className="gap-3 py-3 sm:gap-6 sm:py-6">

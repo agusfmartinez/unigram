@@ -3,7 +3,7 @@
 //
 //   universidades/{id} → Universidad (lectura pública, escritura solo admin)
 //   planes/{id} → PlanCatalogo   (lectura pública, escritura solo admin)
-//   ofertas/{id} → OfertaCatalogo (lectura pública, escritura solo admin)
+//   ofertas/{id} → OfertaCatalogo (lectura pública; aportes como los planes)
 //   admins/{uid} → {}            (se crea a mano en la consola de Firebase)
 
 import { collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from "firebase/firestore";
@@ -40,7 +40,7 @@ export async function moverPlan(
 }
 
 /** Marca como revisado por el admin un plan o una universidad aportados. */
-export async function verificar(coleccion: "planes" | "universidades", id: string): Promise<void> {
+export async function verificar(coleccion: "planes" | "universidades" | "ofertas", id: string): Promise<void> {
   await updateDoc(doc(db, coleccion, id), { verificado: true });
 }
 

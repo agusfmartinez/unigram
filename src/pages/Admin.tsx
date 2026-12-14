@@ -30,19 +30,10 @@ import {
 import { carreraAPlan } from "@/lib/plantillas";
 import { leerPlan } from "@/lib/parsers/leerArchivo";
 import { carreraId } from "@/store/useAppStore";
+import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
 import {
-  claveCodigo,
-  cuatrimestreDeNombre,
-  leerHojas,
-  parseComisiones,
-  type ResultadoOferta,
-} from "@/lib/parsers/parseOfertaComisiones";
-import {
-  borrarOferta,
   borrarPlanCatalogo,
-  nombreCuatrimestre,
   ofertasDePlan,
-  publicarOferta,
   borrarUniversidad,
   guardarUniversidad,
   moverPlanCatalogo,
@@ -53,7 +44,7 @@ import {
   verificarPlan,
   verificarUniversidad,
 } from "@/store/useCatalogo";
-import type { Carrera, OfertaCatalogo, PlanCatalogo, Universidad } from "@/types";
+import type { Carrera, PlanCatalogo, Universidad } from "@/types";
 
 const slug = (s: string) =>
   s
@@ -105,6 +96,7 @@ export function Admin() {
   const sinUniversidad = planes.filter((p) => !universidadDe(p, universidades));
   const planesAportados = planes.filter((p) => p.verificado === false);
   const unisAportadas = universidades.filter((u) => u.verificado === false);
+  const ofertasAportadas = ofertas.filter((o) => o.verificado === false);
 
   const verificar = async (tipo: "plan" | "universidad", id: string) => {
     setError(null);
@@ -243,7 +235,8 @@ export function Admin() {
       </div>
     );
 
-  const hayAportes = planesAportados.length + unisAportadas.length > 0;
+  const cantAportes = planesAportados.length + unisAportadas.length + ofertasAportadas.length;
+  const hayAportes = cantAportes > 0;
 
   return (
     <div className="space-y-6">
@@ -253,7 +246,7 @@ export function Admin() {
             <CardTitle className="text-base">
               Aportes de la comunidad{" "}
               <span className="font-normal text-muted-foreground tabular-nums">
-                · {planesAportados.length + unisAportadas.length} sin revisar
+                · {cantAportes} sin revisar
               </span>
             </CardTitle>
             <p className="max-w-prose text-sm text-pretty text-muted-foreground">
@@ -390,6 +383,29 @@ export function Admin() {
                 })}
               </ul>
             )}
+
+            {ofertasAportadas.length > 0 && (
+              <ul className="divide-y rounded-lg border">
+                {ofertasAportadas.map((o) => {
+                  const p = planes.find((x) => x.id === o.planId);
+                  return (
+                    <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="font-medium">{p?.nombre ?? o.planId}</div>
+                        <div className="text-xs text-muted-foreground">
+                          Horarios · {o.cuatrimestre.replace("-", " ")} · {o.comisiones.length} comisiones
+                        </div>
+                      </div>
+                      {p && (
+                        <Button variant="outline" size="sm" onClick={() => setOfertasDe(p)}>
+                          <CalendarDays className="size-3.5" /> Revisar
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </CardContent>
         </Card>
       )}
@@ -506,7 +522,7 @@ export function Admin() {
         onPublicado={(t) => setAviso(t)}
       />
       <MoverPlan plan={moviendo} onClose={() => setMoviendo(null)} />
-      <OfertasPlan plan={ofertasDe} onClose={() => setOfertasDe(null)} />
+      <CargarOfertaDialog plan={ofertasDe} onClose={() => setOfertasDe(null)} />
       <EditarUniversidad valor={editandoUni} onClose={() => setEditandoUni(null)} />
 
       <Dialog open={borrando != null} onOpenChange={(o) => !o && setBorrando(null)}>
@@ -862,252 +878,6 @@ function EditarUniversidad({
             {ocupado ? "Guardando…" : "Guardar"}
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** Ofertas (comisiones y horarios por cuatrimestre) de un plan. */
-function OfertasPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: () => void }) {
-  const ofertas = useCatalogo((s) => s.ofertas);
-  const lista = ofertasDePlan(ofertas, plan?.id);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [hojas, setHojas] = useState<{ nombre: string; r: ResultadoOferta; enPlan: number }[]>([]);
-  const [hoja, setHoja] = useState("");
-  // Por defecto, el próximo cuatrimestre: oct–mar → 1C (del año que viene si es
-  // fin de año), abr–sep → 2C. Si la hoja lo dice en el nombre, manda la hoja.
-  const hoy = new Date();
-  const [anio, setAnio] = useState(String(hoy.getFullYear() + (hoy.getMonth() >= 9 ? 1 : 0)));
-  const [q, setQ] = useState<"1C" | "2C">(
-    hoy.getMonth() >= 3 && hoy.getMonth() < 9 ? "2C" : "1C",
-  );
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [verProblemas, setVerProblemas] = useState(false);
-
-  useEffect(() => {
-    setHojas([]);
-    setHoja("");
-    setError(null);
-  }, [plan]);
-
-  // Código normalizado → código tal cual está en el plan ("4" ↔ "004").
-  const codigosPlan = new Map((plan?.materias ?? []).map((m) => [claveCodigo(m.codigo), m.codigo]));
-  /** Solo las comisiones de materias del plan, con el código del plan. */
-  const delPlan = (r: ResultadoOferta) =>
-    r.comisiones.flatMap((c) => {
-      const codigo = codigosPlan.get(claveCodigo(c.codigo));
-      return codigo ? [{ ...c, codigo }] : [];
-    });
-
-  const elegirHoja = (nombre: string) => {
-    setHoja(nombre);
-    const c = cuatrimestreDeNombre(nombre);
-    if (c) {
-      const [a, qq] = c.split("-");
-      setAnio(a);
-      setQ(qq as "1C" | "2C");
-    }
-  };
-
-  const leer = async (file: File) => {
-    setError(null);
-    try {
-      const hs = (await leerHojas(file)).map((h) => {
-        const r = parseComisiones(h.filas);
-        return { nombre: h.nombre, r, enPlan: delPlan(r).length };
-      });
-      const validas = hs.filter((h) => h.enPlan > 0);
-      if (validas.length === 0)
-        throw new Error(hs[0]?.r.problemas[0] ?? "ninguna hoja tiene materias de este plan");
-      setHojas(validas);
-      // Por defecto, el cuatrimestre más reciente según el nombre de la hoja.
-      elegirHoja(
-        [...validas].sort((a, b) =>
-          (cuatrimestreDeNombre(b.nombre) ?? "").localeCompare(cuatrimestreDeNombre(a.nombre) ?? ""),
-        )[0].nombre,
-      );
-    } catch (e) {
-      setError("No se pudo leer el Excel: " + (e as Error).message);
-    }
-  };
-
-  const sel = hojas.find((h) => h.nombre === hoja);
-  const cuatrimestre = `${anio}-${q}`;
-  const existe = lista.some((o) => o.cuatrimestre === cuatrimestre);
-
-  const publicar = async () => {
-    if (!plan || !sel || !/^20\d\d$/.test(anio)) return;
-    setOcupado(true);
-    setError(null);
-    try {
-      const o: OfertaCatalogo = {
-        id: `${plan.id}__${cuatrimestre}`,
-        planId: plan.id,
-        cuatrimestre,
-        comisiones: delPlan(sel.r),
-        publicadoEn: new Date().toISOString(),
-      };
-      await publicarOferta(o);
-      setHojas([]);
-      setHoja("");
-    } catch (e) {
-      setError("No se pudo publicar: " + (e as Error).message);
-    } finally {
-      setOcupado(false);
-    }
-  };
-
-  const borrar = async (o: OfertaCatalogo) => {
-    setError(null);
-    try {
-      await borrarOferta(o.id);
-    } catch (e) {
-      setError("No se pudo borrar: " + (e as Error).message);
-    }
-  };
-
-  const materias = (o: OfertaCatalogo) => new Set(o.comisiones.map((c) => c.codigo)).size;
-
-  return (
-    <Dialog open={plan != null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Oferta de {plan?.nombre}</DialogTitle>
-          <DialogDescription>
-            Comisiones y horarios por cuatrimestre. Los usuarios los ven en el simulador de
-            inscripción.
-          </DialogDescription>
-        </DialogHeader>
-
-        {lista.length > 0 && (
-          <ul className="divide-y rounded-lg ring-1 ring-border">
-            {lista.map((o) => (
-              <li key={o.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                <div>
-                  <div className="font-medium">{nombreCuatrimestre(o.cuatrimestre)}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {materias(o)} materias · {o.comisiones.length} comisiones · cargada el{" "}
-                    {fecha(o.publicadoEn)}
-                  </div>
-                </div>
-                <Button variant="ghost" size="icon" title="Borrar oferta" onClick={() => borrar(o)}>
-                  <Trash2 className="size-4" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".xls,.xlsx"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) leer(f);
-            e.target.value = "";
-          }}
-        />
-
-        {hojas.length === 0 ? (
-          <div className="space-y-1.5">
-            <Button variant="outline" className="w-fit" onClick={() => fileRef.current?.click()}>
-              <Upload className="size-4" /> Subir planilla de horarios
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              La planilla oficial de la facultad, descargada como .xlsx. Se toman solo las materias
-              de este plan, por código.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-4 rounded-lg bg-muted/40 p-4">
-            <div className="space-y-1.5">
-              <Label>Hoja</Label>
-              <Select value={hoja} onValueChange={elegirHoja}>
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {hojas.map((h) => (
-                    <SelectItem key={h.nombre} value={h.nombre}>
-                      {h.nombre.trim()} · {h.enPlan} comisiones del plan
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="of-anio">Año</Label>
-                <Input id="of-anio" value={anio} onChange={(e) => setAnio(e.target.value.trim())} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Cuatrimestre</Label>
-                <Select value={q} onValueChange={(v) => setQ(v as "1C" | "2C")}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="1C">1er cuatrimestre</SelectItem>
-                    <SelectItem value="2C">2do cuatrimestre</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            {sel && (
-              <div className="space-y-1 text-sm">
-                <p>
-                  Se publican {new Set(delPlan(sel.r).map((c) => c.codigo)).size} materias y{" "}
-                  {sel.enPlan} comisiones de este plan
-                  {delPlan(sel.r).some((c) => c.franjas.length === 0) &&
-                    ` (${delPlan(sel.r).filter((c) => c.franjas.length === 0).length} con horario a coordinar)`}
-                  .{" "}
-                  {sel.r.comisiones.length - sel.enPlan > 0 && (
-                    <span className="text-muted-foreground">
-                      Se descartan {sel.r.comisiones.length - sel.enPlan} comisiones de materias
-                      que no son de este plan.
-                    </span>
-                  )}
-                </p>
-                {sel.r.problemas.length > 0 && (
-                  <div>
-                    <button
-                      type="button"
-                      className="text-destructive underline-offset-2 hover:underline"
-                      onClick={() => setVerProblemas((v) => !v)}
-                    >
-                      {sel.r.problemas.length} filas con horario que no se pudo leer
-                    </button>
-                    {verProblemas && (
-                      <ul className="mt-1 list-inside list-disc text-xs text-muted-foreground">
-                        {sel.r.problemas.map((p, i) => (
-                          <li key={i}>{p}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-                {existe && (
-                  <p className="text-muted-foreground">
-                    Ya hay una oferta de {nombreCuatrimestre(cuatrimestre)}: se reemplaza.
-                  </p>
-                )}
-              </div>
-            )}
-            <div className="flex gap-2">
-              <Button onClick={publicar} disabled={ocupado || !sel || !/^20\d\d$/.test(anio)}>
-                {ocupado ? "Publicando…" : existe ? "Reemplazar oferta" : "Publicar oferta"}
-              </Button>
-              <Button variant="ghost" onClick={() => setHojas([])} disabled={ocupado}>
-                Cancelar
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {error && <p className="text-sm text-destructive">{error}</p>}
       </DialogContent>
     </Dialog>
   );
