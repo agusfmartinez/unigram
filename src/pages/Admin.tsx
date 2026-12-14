@@ -726,7 +726,7 @@ function CamposUbicacion({
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3">
       <div className="space-y-1.5">
         <Label>Universidad</Label>
         <Select
