@@ -32,7 +32,13 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { leerHistoria } from "@/lib/parsers/leerArchivo";
-import { useAppStore, useHasData, type ResumenImportHistoria } from "@/store/useAppStore";
+import {
+  slugify,
+  useActiveCarrera,
+  useAppStore,
+  useHasData,
+  type ResumenImportHistoria,
+} from "@/store/useAppStore";
 import { planACarrera } from "@/lib/plantillas";
 import { universidadDe, useCatalogo } from "@/store/useCatalogo";
 import { GoogleIcon } from "@/components/GoogleIcon";
@@ -87,6 +93,16 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   };
   const [aviso, setAviso] = useState<string | null>(null);
   const [resumen, setResumen] = useState<ResumenImportHistoria | null>(null);
+  const [avisosHistoria, setAvisosHistoria] = useState<string[]>([]);
+  const carreraActiva = useActiveCarrera();
+  const descargarHistoria = async () => {
+    if (!carreraActiva) return;
+    const { descargarPlantillaHistoria } = await import("@/lib/parsers/plantillaHistoria");
+    await descargarPlantillaHistoria(
+      `historia-${slugify(carreraActiva.nombre)}`,
+      carreraActiva.materias,
+    );
+  };
 
   // Agregar carrera: universidad → plan del catálogo (o importar XLS).
   const [agregando, setAgregando] = useState(false);
@@ -137,8 +153,15 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   const handleFile = async (file: File, tipo: Tipo) => {
     setLoading((p) => ({ ...p, [tipo]: true }));
     try {
-      const { entradas, alumno } = await leerHistoria(file);
-      setResumen(importHistoria(entradas, alumno));
+      const { entradas, alumno, codigos, avisos } = await leerHistoria(file);
+      // La plantilla cubre solo las materias de una carrera: se reemplazan esas
+      // y se conserva el resto de la historia (otras carreras, plan anterior).
+      const cubiertas = new Set(codigos ?? []);
+      const historiaFinal = codigos
+        ? [...useAppStore.getState().historia.filter((h) => !cubiertas.has(h.codigo)), ...entradas]
+        : entradas;
+      setResumen(importHistoria(historiaFinal, alumno));
+      setAvisosHistoria(avisos ?? []);
       setDone((p) => ({ ...p, [tipo]: true }));
     } catch (err) {
       setAviso("Error al leer el archivo: " + (err as Error).message);
@@ -352,11 +375,14 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         </CardContent>
       </Card>
 
-      {/* Importar desde el SIU */}
+      {/* Importar la historia académica */}
       <section className="space-y-4 pt-2">
         <div>
-          <h2 className="text-base font-semibold tracking-tight">Importar datos</h2>
-          <p className="text-sm text-muted-foreground">Cargá los XLS exportados del SIU Guaraní. Volvé a importar la historia cuando tengas notas nuevas: el plan no se toca.</p>
+          <h2 className="text-base font-semibold tracking-tight">Historia académica</h2>
+          <p className="text-sm text-muted-foreground">
+            Cargá tus materias aprobadas y en curso. Volvé a importarla cuando tengas notas nuevas: el
+            plan no se toca.
+          </p>
         </div>
       {/* 3) Importadores */}
       <div className="grid gap-4 md:grid-cols-2">
@@ -368,17 +394,31 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
           done={done.historia}
           onFile={handleFile}
         />
-        {/* 4) Cómo exportar del SIU */}
-        <div className="flex flex-col justify-center rounded-xl bg-card px-5 py-4 text-sm ring-1 ring-border">
-          <strong className="font-semibold">¿Cómo exportar desde SIU Guaraní?</strong>
-          <ol className="mt-1 list-inside list-decimal text-muted-foreground">
-            <li>Ingresá a tu SIU Guaraní → Reportes / Mis datos académicos</li>
-            <li>Plan de estudios → Exportar a Excel (XLS)</li>
-            <li>Historia académica → Exportar a Excel (XLS)</li>
-          </ol>
-          <p className="mt-2 text-xs text-muted-foreground">
-            ¿Sos de la UNLAM? Subí directamente los PDF de plan de estudios e historia académica.
-          </p>
+        {/* 4) De dónde sacar el archivo */}
+        <div className="flex flex-col justify-center gap-3 rounded-xl bg-card px-5 py-4 text-sm ring-1 ring-border">
+          <div>
+            <strong className="font-semibold">Si tu universidad usa SIU Guaraní</strong>
+            <p className="mt-0.5 text-muted-foreground">
+              Reportes → Historia académica → Exportar a Excel, y subí ese archivo.
+            </p>
+          </div>
+          <div>
+            <strong className="font-semibold">Si no</strong>
+            <p className="mt-0.5 text-muted-foreground">
+              Descargá la plantilla con las materias de tu carrera, completá estado, nota y fecha, y
+              subila acá.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-2"
+              onClick={descargarHistoria}
+              disabled={!carreraActiva}
+              title={carreraActiva ? undefined : "Primero agregá tu carrera"}
+            >
+              <Download className="size-3.5" /> Descargar plantilla
+            </Button>
+          </div>
         </div>
       </div>
       </section>
@@ -503,6 +543,14 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
                 items={resumen.dejaronCurso.map((nombre) => ({ nombre }))}
               />
             </div>
+          )}
+          {avisosHistoria.length > 0 && (
+            <ul className="list-inside list-disc text-xs text-amber-700 dark:text-amber-400">
+              {avisosHistoria.slice(0, 8).map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+              {avisosHistoria.length > 8 && <li>y {avisosHistoria.length - 8} avisos más.</li>}
+            </ul>
           )}
           <DialogFooter>
             <Button

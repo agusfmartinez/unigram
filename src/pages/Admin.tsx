@@ -415,9 +415,9 @@ export function Admin() {
         <CardContent className="space-y-6">
           <p className="max-w-prose text-sm text-pretty text-muted-foreground">
             Los usuarios eligen su universidad y después su carrera. Los planes se cargan con el XLS
-            del plan de estudios del SIU: se publican materias y créditos, nunca notas ni datos
-            personales. Las correlativas se editan activando la carrera y usando el mapa de
-            Correlatividades; se publican al guardar.
+            del SIU Guaraní, un PDF compatible o la plantilla de Unigram: se publican materias y
+            créditos, nunca notas ni datos personales. Las correlativas se editan activando la
+            carrera y usando el mapa de Correlatividades; se publican al guardar.
           </p>
           {errorCatalogo && estado === "error" && (
             <p className="text-sm text-destructive">No se pudo leer el catálogo: {errorCatalogo}</p>
@@ -827,7 +827,7 @@ function EditarUniversidad({
                 id="uni-nombre"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
-                placeholder="Universidad Nacional de Hurlingham"
+                placeholder="Universidad Nacional de…"
               />
             </div>
             <div className="space-y-1.5">
@@ -836,7 +836,7 @@ function EditarUniversidad({
                 id="uni-sigla"
                 value={sigla}
                 onChange={(e) => setSigla(e.target.value)}
-                placeholder="UNAHUR"
+                placeholder="UNx"
                 disabled={!nueva}
               />
             </div>

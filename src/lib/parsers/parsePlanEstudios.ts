@@ -61,7 +61,7 @@ function parseCabecera(rows: Row[]): PlanParseResult {
       nombre: propuestaNombre || "Carrera sin nombre",
       codigo,
       version,
-      universidad: universidad || "Universidad Nacional de Hurlingham",
+      universidad: universidad || "",
       materias: [],
     },
   };

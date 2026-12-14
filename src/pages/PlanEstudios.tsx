@@ -149,7 +149,7 @@ export function PlanEstudios() {
       <EmptyState
         icon={GraduationCap}
         title="Sin carrera activa"
-        text="Importá el plan de estudios de tu carrera desde el SIU Guaraní."
+        text="Agregá tu carrera desde Mis datos."
       />
     );
   }
@@ -192,6 +192,7 @@ export function PlanEstudios() {
               onChange={(e) => setBusqueda(e.target.value)}
             />
           </div>
+          {materias.some((m) => m.esPrincipal && m.tituloIntermedio) && (
           <Button
             variant={soloTecnico ? "default" : "outline"}
             size="sm"
@@ -201,9 +202,9 @@ export function PlanEstudios() {
               soloTecnico && "bg-chart-purple hover:bg-chart-purple/90 text-white",
             )}
           >
-            <span className="sm:hidden">Tít. Intermedio</span>
-            <span className="hidden sm:inline">Título Intermedio - Técnico</span>
+            Título intermedio
           </Button>
+          )}
           <Button
             variant={soloCursables ? "default" : "outline"}
             size="sm"

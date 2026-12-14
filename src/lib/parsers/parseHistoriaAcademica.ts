@@ -4,6 +4,13 @@ import { cell, extraerCodigo, readSheetRows, type Row } from "./xls";
 export interface HistoriaParseResult {
   entradas: EntradaHistoria[];
   alumno: Alumno | null;
+  /**
+   * Solo la plantilla: materias que cubre. Al importar se reemplazan esas en la
+   * historia y el resto se conserva (el XLS del SIU y el PDF la reemplazan entera).
+   */
+  codigos?: string[];
+  /** Filas corregidas o ignoradas (solo la plantilla). */
+  avisos?: string[];
 }
 
 /**

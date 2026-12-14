@@ -52,5 +52,5 @@ export const PAGE_META: Record<PageId, { title: string; sub: string }> = {
   calendario: { title: "Calendario", sub: "Exámenes y días de cursada" },
   oferta: { title: "Simulador de inscripción", sub: "Armá tu semana con la oferta de comisiones" },
   admin: { title: "Administración", sub: "Catálogo de planes de estudio compartido" },
-  importar: { title: "Mis datos", sub: "Tu perfil, cuenta y archivos del SIU Guaraní" },
+  importar: { title: "Mis datos", sub: "Tu perfil, tu cuenta, tu carrera y tu historia académica" },
 };

@@ -198,7 +198,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
       <EmptyState
         icon={GraduationCap}
         title="Sin carrera activa"
-        text="Importá el plan de estudios de tu carrera desde el SIU Guaraní para ver tu progreso."
+        text="Agregá tu carrera desde Mis datos para ver tu progreso."
       />
     );
   }

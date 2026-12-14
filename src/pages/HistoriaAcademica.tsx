@@ -126,7 +126,7 @@ export function HistoriaAcademica() {
       <EmptyState
         icon={ClipboardList}
         title="Sin carrera activa"
-        text="Importá el plan de estudios y la historia académica desde el SIU Guaraní."
+        text="Agregá tu carrera y tu historia académica desde Mis datos."
       />
     );
   }
@@ -164,7 +164,7 @@ export function HistoriaAcademica() {
         <EmptyState
           icon={ClipboardList}
           title="Sin materias completadas"
-          text="Importá tu historia académica desde el SIU Guaraní para completar notas y fechas."
+          text="Importá tu historia académica desde Mis datos para completar notas y fechas."
         />
       ) : (
         porAnio.map(({ year, items, c1, c2, sinFecha }) => {

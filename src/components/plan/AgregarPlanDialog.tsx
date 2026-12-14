@@ -37,7 +37,7 @@ const NUEVA = "__nueva__";
 
 const FORMATO: Record<NonNullable<PlanParseResult["formato"]>, string> = {
   siu: "XLS del SIU Guaraní",
-  pdf: "PDF (UNLAM)",
+  pdf: "PDF",
   plantilla: "plantilla de Unigram",
 };
 
@@ -296,7 +296,7 @@ export function AgregarPlanDialog({ open, onClose, universidadInicial, onListo }
                 list="agregar-plan-carreras"
                 value={carrera}
                 onChange={(e) => setCarrera(e.target.value)}
-                placeholder="Ej. Licenciatura en Informática"
+                placeholder="Nombre de la carrera"
               />
               <datalist id="agregar-plan-carreras">
                 {carrerasExistentes.map((c) => (

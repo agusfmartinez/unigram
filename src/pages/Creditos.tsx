@@ -303,7 +303,7 @@ export function Creditos() {
       ) : (
         <>
           <GrupoCard titulo="Unidades curriculares (UC)" items={uc} />
-          <GrupoCard titulo="Asignaturas UNAHUR (AU · cuentan como UC)" items={au} defaultOpen={false} />
+          <GrupoCard titulo="Asignaturas electivas (AU · cuentan como UC)" items={au} defaultOpen={false} />
           <GrupoCard titulo="Experiencias formativas (EF)" items={ef} defaultOpen={false} />
           <GrupoCard titulo="Otras actividades" items={otros} />
         </>
