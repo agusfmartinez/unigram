@@ -25,7 +25,7 @@ import {
   type ResultadoOferta,
 } from "@/lib/parsers/parseOfertaComisiones";
 import { esPlantillaOferta, parsePlantillaOferta } from "@/lib/parsers/plantillaOferta";
-import { slugify } from "@/store/useAppStore";
+import { slugify, useAppStore } from "@/store/useAppStore";
 import {
   borrarOferta,
   nombreCuatrimestre,
@@ -52,6 +52,8 @@ export function CargarOfertaDialog({ plan, onClose }: { plan: PlanCatalogo | nul
   const lista = ofertasDePlan(ofertas, plan?.id);
   const uid = useCuenta((s) => s.usuario?.uid);
   const esAdmin = useCuenta((s) => s.esAdmin);
+  // Solo carga horarios quien cursa ese plan (lo exigen también las reglas).
+  const tieneCarrera = useAppStore((s) => !!plan && s.carreras.some((c) => c.id === plan.id));
   const fileRef = useRef<HTMLInputElement>(null);
   const [hojas, setHojas] = useState<{ nombre: string; r: ResultadoOferta; enPlan: number }[]>([]);
   const [hoja, setHoja] = useState("");
@@ -254,6 +256,10 @@ export function CargarOfertaDialog({ plan, onClose }: { plan: PlanCatalogo | nul
 
         {!uid ? (
           <p className="text-sm text-muted-foreground">Iniciá sesión para cargar horarios.</p>
+        ) : !tieneCarrera && !esAdmin ? (
+          <p className="text-sm text-muted-foreground">
+            Los horarios los carga quien cursa este plan: agregá la carrera desde Mis datos.
+          </p>
         ) : hojas.length === 0 ? (
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">

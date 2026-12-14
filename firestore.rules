@@ -59,10 +59,12 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Horarios: además, quien los aporta tiene que tener esa carrera en su
+    // cuenta, y el doc tiene que ser del plan y cuatrimestre que dice su id.
     match /ofertas/{id} {
       allow read: if true;
-      allow create: if esAdmin() || aporteNuevo();
-      allow update: if esAdmin() || correccionPropia();
+      allow create: if esAdmin() || (aporteNuevo() && ofertaDeSuCarrera(id));
+      allow update: if esAdmin() || (correccionPropia() && ofertaDeSuCarrera(id));
       allow delete: if esAdmin();
     }
 
@@ -99,6 +101,17 @@ service cloud.firestore {
         && resource.data.get('verificado', true) == false
         && request.resource.data.creadoPor == request.auth.uid
         && request.resource.data.verificado == false;
+    }
+
+    function ofertaDeSuCarrera(id) {
+      let o = request.resource.data;
+      return o.planId is string
+        && o.cuatrimestre is string
+        && o.cuatrimestre.matches('20[0-9]{2}-[12]C')
+        && id == o.planId + '__' + o.cuatrimestre
+        && o.comisiones is list
+        && o.comisiones.size() <= 1000
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)/carreras/$(o.planId));
     }
 
     function esAdmin() {
