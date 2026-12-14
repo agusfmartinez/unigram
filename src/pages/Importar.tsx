@@ -31,8 +31,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { esPdf, leerHistoria, leerPlan } from "@/lib/parsers/leerArchivo";
-import { parseOferta } from "@/lib/parsers/parseOferta";
+import { leerHistoria } from "@/lib/parsers/leerArchivo";
 import { useAppStore, useHasData, type ResumenImportHistoria } from "@/store/useAppStore";
 import { planACarrera } from "@/lib/plantillas";
 import { universidadDe, useCatalogo } from "@/store/useCatalogo";
@@ -42,12 +41,10 @@ import { entrar, hayFirebase, salir, useCuenta } from "@/store/useCuenta";
 import type { PageId } from "@/components/layout/nav";
 import { AgregarPlanDialog } from "@/components/plan/AgregarPlanDialog";
 
-type Tipo = "plan" | "historia" | "oferta";
+type Tipo = "historia";
 
 export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
-  const importPlan = useAppStore((s) => s.importPlan);
   const importHistoria = useAppStore((s) => s.importHistoria);
-  const importOferta = useAppStore((s) => s.importOferta);
   const carreras = useAppStore((s) => s.carreras);
   const removeCarrera = useAppStore((s) => s.removeCarrera);
   const clearAll = useAppStore((s) => s.clearAll);
@@ -128,49 +125,14 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     } else setUniElegida(value);
   };
 
-  const [loading, setLoading] = useState<Record<Tipo, boolean>>({
-    plan: false,
-    historia: false,
-    oferta: false,
-  });
-  const [done, setDone] = useState<Record<Tipo, boolean>>({
-    plan: false,
-    historia: false,
-    oferta: false,
-  });
+  const [loading, setLoading] = useState<Record<Tipo, boolean>>({ historia: false });
+  const [done, setDone] = useState<Record<Tipo, boolean>>({ historia: false });
 
   const handleFile = async (file: File, tipo: Tipo) => {
     setLoading((p) => ({ ...p, [tipo]: true }));
     try {
-      if (tipo === "plan") {
-        const result = await leerPlan(file);
-        // El PDF de UNLAM no trae años: el chequeo es solo para el XLS del SIU.
-        const pareceHistoria = !esPdf(file) && result.carrera.materias.every((m) => m.anio == null);
-        if (result.carrera.materias.length > 0 && pareceHistoria) {
-          const seguir = await confirmar(
-            "Este archivo no parece un Plan de estudios (ninguna materia tiene año/módulo). " +
-              "¿Seguro que no es la Historia académica?",
-            { okLabel: "Importar igual" },
-          );
-          if (!seguir) return;
-        }
-        let res = importPlan(result);
-        if (res.status === "conflict") {
-          const ok = await confirmar(
-            `La carrera "${res.nombre}" ya está importada. ¿Reemplazar sus datos?`,
-            { danger: true, okLabel: "Reemplazar" },
-          );
-          if (!ok) return;
-          res = importPlan(result, true);
-        }
-        setAgregando(false);
-        onNavigate("dashboard");
-      } else if (tipo === "historia") {
-        const { entradas, alumno } = await leerHistoria(file);
-        setResumen(importHistoria(entradas, alumno));
-      } else {
-        importOferta(await parseOferta(file));
-      }
+      const { entradas, alumno } = await leerHistoria(file);
+      setResumen(importHistoria(entradas, alumno));
       setDone((p) => ({ ...p, [tipo]: true }));
     } catch (err) {
       setAviso("Error al leer el archivo: " + (err as Error).message);
@@ -205,7 +167,7 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     );
     if (ok) {
       clearAll();
-      setDone({ plan: false, historia: false, oferta: false });
+      setDone({ historia: false });
     }
   };
 

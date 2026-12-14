@@ -67,20 +67,6 @@ export interface EntradaHistoria {
   resultado: string; // 'Aprobado', 'Promocionado', etc.
 }
 
-/** Materia de la oferta académica de un cuatrimestre. */
-export interface MateriaOferta {
-  nombre: string;
-  codigo: string;
-  dia: string; // "Lunes", "Martes y Jueves", etc.
-  horaInicio: string;
-  horaFin: string;
-  modalidad: string;
-  docente: string;
-  anio: string;
-  cuatrimestre: string;
-  raw: Record<string, string>; // fila cruda para no perder columnas desconocidas
-}
-
 /** Datos del alumno detectados en la cabecera del XLS del plan. */
 export interface Alumno {
   nombre: string;

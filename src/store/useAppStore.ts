@@ -7,7 +7,6 @@ import type {
   EntradaHistoria,
   EscenarioSim,
   Materia,
-  MateriaOferta,
   PlanParseResult,
 } from "@/types";
 import { canonCorrelativas, planCatalogo, plantilla } from "@/lib/plantillas";
@@ -318,7 +317,6 @@ interface AppState {
   carreras: Carrera[];
   carreraActivaId: string | null;
   historia: EntradaHistoria[];
-  oferta: MateriaOferta[];
   alumno: Alumno | null;
   seedLoaded: boolean;
   /** Código de materia a resaltar al entrar al Plan (navegación entre páginas). */
@@ -332,7 +330,6 @@ interface AppState {
   /** `idFijo`: el id del plan del catálogo (si no, sale del nombre + versión). */
   importPlan: (result: PlanParseResult, replace?: boolean, idFijo?: string) => ImportPlanResult;
   importHistoria: (entradas: EntradaHistoria[], alumno?: Alumno | null) => ResumenImportHistoria;
-  importOferta: (list: MateriaOferta[]) => void;
   setCarreraActiva: (id: string) => void;
   updateMateria: (carreraId: string, materiaId: string, patch: Partial<Materia>) => void;
   updateCursada: (carreraId: string, materiaId: string, patch: Partial<Cursada>) => void;
@@ -375,7 +372,6 @@ export const useAppStore = create<AppState>()(
       carreras: [],
       carreraActivaId: null,
       historia: [],
-      oferta: [],
       alumno: null,
       seedLoaded: false,
       focusMateria: null,
@@ -461,7 +457,6 @@ export const useAppStore = create<AppState>()(
         return resumirCambios(antes, get().carreras);
       },
 
-      importOferta: (list) => set({ oferta: list, updatedAt: new Date().toISOString() }),
 
       setCarreraActiva: (id) => set({ carreraActivaId: id }),
 
@@ -568,16 +563,15 @@ export const useAppStore = create<AppState>()(
           carreras: [],
           carreraActivaId: null,
           historia: [],
-          oferta: [],
           alumno: null,
           seedLoaded: false,
           updatedAt: "",
         }),
 
       exportBackup: () => {
-        const { carreras, carreraActivaId, historia, oferta, alumno, updatedAt } = get();
+        const { carreras, carreraActivaId, historia, alumno, updatedAt } = get();
         return JSON.stringify(
-          { version: 2, updatedAt, carreras, carreraActivaId, historia, oferta, alumno },
+          { version: 2, updatedAt, carreras, carreraActivaId, historia, alumno },
           null,
           2,
         );
@@ -593,7 +587,6 @@ export const useAppStore = create<AppState>()(
             ),
             carreraActivaId: data.carreraActivaId ?? data.carreras[0]?.id ?? null,
             historia: data.historia ?? [],
-            oferta: data.oferta ?? [],
             alumno: data.alumno ?? null,
             // Conserva la fecha del backup (para comparar en la sincronización).
             updatedAt: data.updatedAt ?? new Date().toISOString(),

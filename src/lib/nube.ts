@@ -7,7 +7,6 @@
 //   usuarios/{uid}                    → { alumno, updatedAt, version }
 //   usuarios/{uid}/carreras/{id}      → Carrera (plan + estados + cursadas)
 //   usuarios/{uid}/datos/historia     → { entradas: EntradaHistoria[] }
-//   usuarios/{uid}/datos/oferta       → { json: string }  (filas crudas del XLS)
 //
 // Un doc por carrera: editar una no pisa la otra entre dispositivos.
 //
@@ -38,7 +37,7 @@ import {
 import { auth, db } from "@/lib/firebase";
 import { normalizarCarrera, useAppStore } from "@/store/useAppStore";
 import { useCuenta, type ResumenDatos } from "@/store/useCuenta";
-import type { Alumno, Carrera, EntradaHistoria, MateriaOferta } from "@/types";
+import type { Alumno, Carrera, EntradaHistoria } from "@/types";
 
 const DEBOUNCE_MS = 800;
 const VERSION = 1;
@@ -108,7 +107,6 @@ interface Sesion {
     usuario: { alumno: Alumno | null; updatedAt: string } | null;
     carreras: Map<string, Valor<Carrera>>;
     historia: Valor<EntradaHistoria[]> | null;
-    oferta: Valor<MateriaOferta[]> | null;
   };
 }
 
@@ -122,7 +120,6 @@ const refs = (uid: string) => ({
   carreras: collection(db, "usuarios", uid, "carreras"),
   carrera: (id: string) => doc(db, "usuarios", uid, "carreras", id),
   historia: doc(db, "usuarios", uid, "datos", "historia"),
-  oferta: doc(db, "usuarios", uid, "datos", "oferta"),
   datos: collection(db, "usuarios", uid, "datos"),
 });
 
@@ -134,7 +131,7 @@ function setEstado(estado: ReturnType<typeof useCuenta.getState>["estado"], erro
 
 function local() {
   const s = useAppStore.getState();
-  return { carreras: s.carreras, historia: s.historia, oferta: s.oferta, alumno: s.alumno, updatedAt: s.updatedAt };
+  return { carreras: s.carreras, historia: s.historia, alumno: s.alumno, updatedAt: s.updatedAt };
 }
 
 const localVacio = () => {
@@ -143,7 +140,7 @@ const localVacio = () => {
 };
 
 function nubeVacia(s: Sesion): boolean {
-  return !s.nube.usuario && s.nube.carreras.size === 0 && !s.nube.historia && !s.nube.oferta;
+  return !s.nube.usuario && s.nube.carreras.size === 0 && !s.nube.historia;
 }
 
 /** ¿Local y nube tienen exactamente los mismos datos? */
@@ -153,7 +150,6 @@ function iguales(s: Sesion): boolean {
   for (const c of l.carreras) if (s.nube.carreras.get(c.id)?.canon !== canon(c)) return false;
   return (
     canon(l.historia) === (s.nube.historia?.canon ?? canon([])) &&
-    canon(l.oferta) === (s.nube.oferta?.canon ?? canon([])) &&
     canon(l.alumno) === canon(s.nube.usuario?.alumno ?? null)
   );
 }
@@ -216,14 +212,6 @@ function subir() {
     cambios++;
   }
 
-  const co = canon(l.oferta);
-  if ((s.nube.oferta?.canon ?? canon([])) !== co) {
-    // La oferta trae columnas crudas del XLS con claves arbitrarias: va como texto.
-    lote.set(r.oferta, { json: JSON.stringify(l.oferta) });
-    s.nube.oferta = { obj: l.oferta, canon: co };
-    cambios++;
-  }
-
   const alumnoCambio = canon(l.alumno) !== canon(s.nube.usuario?.alumno ?? null);
   if (cambios === 0 && !alumnoCambio) {
     if (s.enVuelo === 0) setEstado("sincronizado");
@@ -281,8 +269,6 @@ function aplicarNube(forzar = false) {
 
   const historia = s.nube.historia?.obj ?? [];
   if (canon(st.historia) !== canon(historia)) patch.historia = historia;
-  const oferta = s.nube.oferta?.obj ?? [];
-  if (canon(st.oferta) !== canon(oferta)) patch.oferta = oferta;
   const alumno = s.nube.usuario?.alumno ?? null;
   if (canon(st.alumno) !== canon(alumno)) patch.alumno = alumno;
 
@@ -368,7 +354,7 @@ function arrancarSync(uid: string) {
     recibido: new Set(),
     delServidor: new Set(),
     pendientes: { usuario: false, carreras: false, datos: false },
-    nube: { usuario: null, carreras: new Map(), historia: null, oferta: null },
+    nube: { usuario: null, carreras: new Map(), historia: null },
   };
   sesion = s;
   setEstado("cargando");
@@ -414,19 +400,11 @@ function arrancarSync(uid: string) {
       opts,
       (snap) => {
         s.nube.historia = null;
-        s.nube.oferta = null;
+        // (Un doc "oferta" viejo, de cuando cada uno subía la suya, se ignora.)
         for (const d of snap.docs) {
           if (d.id === "historia") {
             const h = (d.data().entradas as EntradaHistoria[]) ?? [];
             s.nube.historia = { obj: h, canon: canon(h) };
-          } else if (d.id === "oferta") {
-            let o: MateriaOferta[] = [];
-            try {
-              o = JSON.parse((d.data().json as string) ?? "[]");
-            } catch {
-              /* doc corrupto: se trata como vacío */
-            }
-            s.nube.oferta = { obj: o, canon: canon(o) };
           }
         }
         alCambiarNube("datos", snap.metadata.hasPendingWrites, snap.metadata.fromCache);
@@ -441,7 +419,6 @@ function arrancarSync(uid: string) {
       if (
         st.carreras !== prev.carreras ||
         st.historia !== prev.historia ||
-        st.oferta !== prev.oferta ||
         st.alumno !== prev.alumno
       ) {
         programar();
