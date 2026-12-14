@@ -4,7 +4,7 @@ import { NAV, type PageId } from "./nav";
 import { CarreraSelector } from "./CarreraSelector";
 import { PerfilBoton, SalirBoton } from "@/components/cuenta/CuentaBoton";
 import { useCuenta } from "@/store/useCuenta";
-import { useEsUnahur } from "@/store/useCatalogo";
+import { useFunciones } from "@/store/useCatalogo";
 
 interface SidebarProps {
   page: PageId;
@@ -21,8 +21,8 @@ const SECTION_LABEL: Record<string, string> = {
 
 export function Sidebar({ page, onNavigate, collapsed = false, onToggleCollapse }: SidebarProps) {
   const esAdmin = useCuenta((s) => s.esAdmin);
-  const esUnahur = useEsUnahur();
-  const items = NAV.filter((n) => (!n.soloAdmin || esAdmin) && (!n.soloUnahur || esUnahur));
+  const funciones = useFunciones();
+  const items = NAV.filter((n) => (!n.soloAdmin || esAdmin) && (!n.requiere || funciones[n.requiere]));
   const sections = [...new Set(items.map((n) => n.section))];
 
   return (
