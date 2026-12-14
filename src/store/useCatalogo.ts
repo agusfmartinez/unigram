@@ -119,6 +119,22 @@ export async function borrarUniversidad(id: string): Promise<void> {
   useCatalogo.setState((s) => ({ universidades: s.universidades.filter((u) => u.id !== id) }));
 }
 
+export async function verificarPlan(id: string): Promise<void> {
+  const m = await modulo();
+  await m.verificar("planes", id);
+  useCatalogo.setState((s) => ({
+    planes: s.planes.map((p) => (p.id === id ? { ...p, verificado: true } : p)),
+  }));
+}
+
+export async function verificarUniversidad(id: string): Promise<void> {
+  const m = await modulo();
+  await m.verificar("universidades", id);
+  useCatalogo.setState((s) => ({
+    universidades: s.universidades.map((u) => (u.id === id ? { ...u, verificado: true } : u)),
+  }));
+}
+
 export async function publicarOferta(o: OfertaCatalogo): Promise<void> {
   const m = await modulo();
   await m.publicarOferta(o);

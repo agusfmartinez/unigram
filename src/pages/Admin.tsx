@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { BadgeCheck, CalendarDays, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -50,6 +50,8 @@ import {
   recargarCatalogo,
   universidadDe,
   useCatalogo,
+  verificarPlan,
+  verificarUniversidad,
 } from "@/store/useCatalogo";
 import type { Carrera, OfertaCatalogo, PlanCatalogo, Universidad } from "@/types";
 
@@ -64,6 +66,15 @@ const slug = (s: string) =>
 
 const fecha = (iso: string) =>
   iso ? new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+
+/** Marca de lo aportado por usuarios que el admin todavía no revisó. */
+function MarcaAporte({ texto = "Aportado" }: { texto?: string }) {
+  return (
+    <span className="ml-2 inline-block rounded bg-amber-500/15 px-1.5 py-0.5 align-middle text-[11px] font-medium text-amber-700 dark:text-amber-400">
+      {texto}
+    </span>
+  );
+}
 
 const contarCorrelativas = (p: PlanCatalogo) =>
   Object.values(p.correlatividades ?? {}).filter((l) => l.length > 0).length;
@@ -92,6 +103,18 @@ export function Admin() {
   const planesDe = (uniId: string) =>
     planes.filter((p) => universidadDe(p, universidades)?.id === uniId);
   const sinUniversidad = planes.filter((p) => !universidadDe(p, universidades));
+  const planesAportados = planes.filter((p) => p.verificado === false);
+  const unisAportadas = universidades.filter((u) => u.verificado === false);
+
+  const verificar = async (tipo: "plan" | "universidad", id: string) => {
+    setError(null);
+    try {
+      if (tipo === "plan") await verificarPlan(id);
+      else await verificarUniversidad(id);
+    } catch (e) {
+      setError("No se pudo verificar: " + (e as Error).message);
+    }
+  };
 
   const subirXls = (uniId: string) => {
     setSubiendoPara(uniId);
@@ -167,7 +190,10 @@ export function Admin() {
             {lista.map((p) => (
               <TableRow key={p.id}>
                 <TableCell>
-                  <div className="font-medium">{p.nombre}</div>
+                  <div className="font-medium">
+                    {p.nombre}
+                    {p.verificado === false && <MarcaAporte />}
+                  </div>
                   <div className="font-mono text-xs text-muted-foreground">
                     {p.codigo} · {p.version}
                   </div>
@@ -217,8 +243,157 @@ export function Admin() {
       </div>
     );
 
+  const hayAportes = planesAportados.length + unisAportadas.length > 0;
+
   return (
     <div className="space-y-6">
+      {hayAportes && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Aportes de la comunidad{" "}
+              <span className="font-normal text-muted-foreground tabular-nums">
+                · {planesAportados.length + unisAportadas.length} sin revisar
+              </span>
+            </CardTitle>
+            <p className="max-w-prose text-sm text-pretty text-muted-foreground">
+              Lo publicaron usuarios y ya lo ven todos. Revisalo: verificar le quita la marca de
+              aportado (y su autor ya no puede cambiarlo); si está mal o repetido, borralo.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {unisAportadas.length > 0 && (
+              <ul className="divide-y rounded-lg border">
+                {unisAportadas.map((u) => {
+                  const cant = planesDe(u.id).length;
+                  return (
+                    <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="font-medium">
+                          {u.nombre}
+                          {u.sigla && <span className="font-normal text-muted-foreground"> · {u.sigla}</span>}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Universidad nueva · {cant} {cant === 1 ? "plan" : "planes"}
+                          {u.facultades.length > 0 && ` · ${u.facultades.join(" · ")}`}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button variant="outline" size="sm" onClick={() => setEditandoUni(u)}>
+                          <Pencil className="size-3.5" /> Editar
+                        </Button>
+                        <Button size="sm" onClick={() => verificar("universidad", u.id)}>
+                          <BadgeCheck className="size-3.5" /> Verificar
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title={cant > 0 ? "Tiene planes: borralos o movelos antes" : "Borrar universidad"}
+                          disabled={cant > 0}
+                          onClick={() => borrarUni(u)}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {planesAportados.length > 0 && (
+              <ul className="divide-y rounded-lg border">
+                {planesAportados.map((p) => {
+                  const uni = universidadDe(p, universidades);
+                  const sinAnio = p.materias.filter((m) => m.esPrincipal && m.anio == null).length;
+                  const porAnio = [...new Set(p.materias.map((m) => m.anio ?? 0))].sort(
+                    (a, b) => (a || 99) - (b || 99),
+                  );
+                  return (
+                    <li key={p.id} className="space-y-2 px-4 py-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-medium">
+                            {p.nombre} <span className="font-normal text-muted-foreground">· {p.version}</span>
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {uni ? (uni.sigla || uni.nombre) : p.universidad || "Sin universidad"}
+                            {p.facultad && ` · ${p.facultad}`} ·{" "}
+                            {p.materias.filter((m) => m.esPrincipal).length} materias
+                            {p.materias.some((m) => !m.esPrincipal) &&
+                              ` + ${p.materias.filter((m) => !m.esPrincipal).length} electivas`}{" "}
+                            · {contarCorrelativas(p)} con correlativas · {fecha(p.actualizadoEn)}
+                          </div>
+                          {sinAnio > 0 && (
+                            <div className="text-xs text-amber-700 dark:text-amber-400">
+                              {sinAnio} materias sin año
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button size="sm" onClick={() => verificar("plan", p.id)}>
+                            <BadgeCheck className="size-3.5" /> Verificar
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Cambiar universidad / facultad"
+                            onClick={() => setMoviendo(p)}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title="Quitar del catálogo"
+                            onClick={() => setBorrando(p)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </div>
+                      <details className="text-sm">
+                        <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+                          Ver materias
+                        </summary>
+                        <div className="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+                          {porAnio.map((a) => (
+                            <div key={a}>
+                              <div className="text-xs font-medium text-muted-foreground">
+                                {a ? `${a}° año` : "Sin año"}
+                              </div>
+                              <ul className="mt-1 space-y-0.5">
+                                {p.materias
+                                  .filter((m) => (m.anio ?? 0) === a)
+                                  .map((m) => (
+                                    <li key={m.codigo} className="flex gap-2">
+                                      <span className="w-12 shrink-0 font-mono text-xs text-muted-foreground">
+                                        {m.codigo}
+                                      </span>
+                                      <span className={m.esPrincipal ? "" : "text-muted-foreground"}>
+                                        {m.nombre}
+                                        {(p.correlatividades?.[m.codigo]?.length ?? 0) > 0 && (
+                                          <span className="text-xs text-muted-foreground">
+                                            {" "}← {p.correlatividades[m.codigo].join(", ")}
+                                          </span>
+                                        )}
+                                      </span>
+                                    </li>
+                                  ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base">Universidades y planes de estudio</CardTitle>
@@ -277,6 +452,7 @@ export function Admin() {
                     <h3 className="font-semibold">
                       {u.nombre}
                       {u.sigla && <span className="font-normal text-muted-foreground"> · {u.sigla}</span>}
+                      {u.verificado === false && <MarcaAporte texto="Aportada" />}
                     </h3>
                     <p className="text-xs text-muted-foreground">
                       {u.facultades.length > 0 ? u.facultades.join(" · ") : "Sin facultades cargadas"}
@@ -620,6 +796,10 @@ function EditarUniversidad({
         nombre: n,
         sigla: sigla.trim(),
         facultades: [...new Set(facultades.split("\n").map((f) => f.trim()).filter(Boolean))],
+        // Editar no verifica: se conserva quién la aportó y si está revisada.
+        ...(nueva
+          ? {}
+          : { creadoPor: (valor as Universidad).creadoPor, verificado: (valor as Universidad).verificado }),
       });
       onClose();
     } catch (e) {

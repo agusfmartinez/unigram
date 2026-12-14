@@ -39,6 +39,11 @@ export async function moverPlan(
   await updateDoc(doc(db, "planes", id), datos);
 }
 
+/** Marca como revisado por el admin un plan o una universidad aportados. */
+export async function verificar(coleccion: "planes" | "universidades", id: string): Promise<void> {
+  await updateDoc(doc(db, coleccion, id), { verificado: true });
+}
+
 export async function cargarOfertas(): Promise<OfertaCatalogo[]> {
   const snap = await getDocs(collection(db, "ofertas"));
   return snap.docs.map((d) => ({ ...(d.data() as OfertaCatalogo), id: d.id }));
