@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, Download, Trash2, Upload } from "lucide-react";
+import { BadgeCheck, Download, Flag, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +35,7 @@ import {
   verificarOferta,
 } from "@/store/useCatalogo";
 import { useCuenta } from "@/store/useCuenta";
+import { ReclamoDialog, type ObjetivoReclamo } from "@/components/ReclamoDialog";
 import type { OfertaCatalogo, PlanCatalogo } from "@/types";
 
 const fecha = (iso: string) =>
@@ -62,6 +63,7 @@ export function CargarOfertaDialog({ plan, onClose }: { plan: PlanCatalogo | nul
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [verProblemas, setVerProblemas] = useState(false);
+  const [reclamo, setReclamo] = useState<ObjetivoReclamo | null>(null);
 
   useEffect(() => {
     setHojas([]);
@@ -204,6 +206,23 @@ export function CargarOfertaDialog({ plan, onClose }: { plan: PlanCatalogo | nul
                     {fecha(o.publicadoEn)}
                   </div>
                 </div>
+                {!esAdmin && uid && !esPropia(o) && plan && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    title="Avisarle al admin que estos horarios tienen errores"
+                    onClick={() =>
+                      setReclamo({
+                        tipo: "oferta",
+                        objetivoId: o.id,
+                        planId: plan.id,
+                        titulo: `Horarios de ${plan.nombre} · ${nombreCuatrimestre(o.cuatrimestre)}`,
+                      })
+                    }
+                  >
+                    <Flag className="size-3.5" /> Reportar error
+                  </Button>
+                )}
                 {esAdmin && (
                   <div className="flex">
                     {o.verificado === false && (
@@ -329,7 +348,7 @@ export function CargarOfertaDialog({ plan, onClose }: { plan: PlanCatalogo | nul
                   ) : (
                     <p className="text-destructive">
                       Los horarios de {nombreCuatrimestre(cuatrimestre)} ya los cargó otra persona.
-                      Si tienen errores, avisale al admin.
+                      Si tienen errores, usá "Reportar error" en la lista de arriba.
                     </p>
                   ))}
               </div>
@@ -346,6 +365,7 @@ export function CargarOfertaDialog({ plan, onClose }: { plan: PlanCatalogo | nul
         )}
 
         {error && <p className="text-sm text-destructive">{error}</p>}
+        <ReclamoDialog objetivo={reclamo} onClose={() => setReclamo(null)} />
       </DialogContent>
     </Dialog>
   );

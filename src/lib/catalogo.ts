@@ -4,11 +4,12 @@
 //   universidades/{id} → Universidad (lectura pública, escritura solo admin)
 //   planes/{id} → PlanCatalogo   (lectura pública, escritura solo admin)
 //   ofertas/{id} → OfertaCatalogo (lectura pública; aportes como los planes)
+//   reclamos/{id} → Reclamo       (crea cualquiera con sesión; lee y borra el admin)
 //   admins/{uid} → {}            (se crea a mano en la consola de Firebase)
 
-import { collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import type { OfertaCatalogo, PlanCatalogo, Universidad } from "@/types";
+import type { OfertaCatalogo, PlanCatalogo, Reclamo, Universidad } from "@/types";
 
 export async function cargarPlanes(): Promise<PlanCatalogo[]> {
   const snap = await getDocs(collection(db, "planes"));
@@ -68,4 +69,20 @@ export async function guardarUniversidad(u: Universidad): Promise<void> {
 
 export async function borrarUniversidad(id: string): Promise<void> {
   await deleteDoc(doc(db, "universidades", id));
+}
+
+export async function crearReclamo(r: Omit<Reclamo, "id">): Promise<void> {
+  await addDoc(collection(db, "reclamos"), r);
+}
+
+/** Solo el admin puede leerlos. */
+export async function cargarReclamos(): Promise<Reclamo[]> {
+  const snap = await getDocs(collection(db, "reclamos"));
+  return snap.docs
+    .map((d) => ({ ...(d.data() as Reclamo), id: d.id }))
+    .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+}
+
+export async function borrarReclamo(id: string): Promise<void> {
+  await deleteDoc(doc(db, "reclamos", id));
 }

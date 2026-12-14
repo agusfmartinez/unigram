@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, CalendarDays, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { BadgeCheck, CalendarDays, Check, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,8 @@ import { carreraId } from "@/store/useAppStore";
 import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
 import {
   borrarPlanCatalogo,
+  borrarReclamo,
+  cargarReclamos,
   ofertasDePlan,
   borrarUniversidad,
   guardarUniversidad,
@@ -44,7 +46,7 @@ import {
   verificarPlan,
   verificarUniversidad,
 } from "@/store/useCatalogo";
-import type { Carrera, PlanCatalogo, Universidad } from "@/types";
+import type { Carrera, PlanCatalogo, Reclamo, Universidad } from "@/types";
 
 const slug = (s: string) =>
   s
@@ -87,9 +89,26 @@ export function Admin() {
   const [aviso, setAviso] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const [reclamos, setReclamos] = useState<Reclamo[]>([]);
+  const leerReclamos = () =>
+    cargarReclamos()
+      .then(setReclamos)
+      .catch((e) => setError("No se pudieron leer los reclamos: " + (e as Error).message));
+
   useEffect(() => {
     recargarCatalogo();
+    leerReclamos();
   }, []);
+
+  const resolverReclamo = async (r: Reclamo) => {
+    setError(null);
+    try {
+      await borrarReclamo(r.id);
+      setReclamos((rs) => rs.filter((x) => x.id !== r.id));
+    } catch (e) {
+      setError("No se pudo cerrar el reclamo: " + (e as Error).message);
+    }
+  };
 
   const planesDe = (uniId: string) =>
     planes.filter((p) => universidadDe(p, universidades)?.id === uniId);
@@ -240,6 +259,53 @@ export function Admin() {
 
   return (
     <div className="space-y-6">
+      {reclamos.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Reclamos{" "}
+              <span className="font-normal text-muted-foreground tabular-nums">· {reclamos.length}</span>
+            </CardTitle>
+            <p className="max-w-prose text-sm text-pretty text-muted-foreground">
+              Usuarios que avisan que un plan u horarios cargados por otra persona tienen errores.
+              Revisalo, corregilo o borralo, y marcá el reclamo como resuelto.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y rounded-lg border">
+              {reclamos.map((r) => {
+                const p = planes.find((x) => x.id === r.planId);
+                const sigue = r.tipo === "plan" ? !!p : ofertas.some((o) => o.id === r.objetivoId);
+                return (
+                  <li key={r.id} className="space-y-2 px-4 py-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-medium">{r.titulo}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {r.tipo === "oferta" ? "Horarios" : "Plan"} · {fecha(r.creadoEn)}
+                          {!sigue && " · ya no existe"}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {r.tipo === "oferta" && p && (
+                          <Button variant="outline" size="sm" onClick={() => setOfertasDe(p)}>
+                            <CalendarDays className="size-3.5" /> Ver horarios
+                          </Button>
+                        )}
+                        <Button size="sm" onClick={() => resolverReclamo(r)}>
+                          <Check className="size-3.5" /> Resuelto
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="text-sm whitespace-pre-wrap">{r.motivo}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       {hayAportes && (
         <Card>
           <CardHeader>
@@ -417,7 +483,10 @@ export function Admin() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => recargarCatalogo()}
+              onClick={() => {
+                recargarCatalogo();
+                leerReclamos();
+              }}
               disabled={estado === "cargando"}
             >
               <RefreshCw className={estado === "cargando" ? "size-3.5 animate-spin" : "size-3.5"} />

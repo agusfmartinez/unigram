@@ -185,6 +185,24 @@ export interface OfertaCatalogo {
   verificado?: boolean;
 }
 
+/**
+ * Reclamo de un usuario sobre algo del catálogo que no puede corregir él mismo
+ * (Firestore `reclamos/{id}`). Lo crea cualquiera con sesión; lo ve y lo
+ * resuelve solo el admin.
+ */
+export interface Reclamo {
+  id: string;
+  tipo: "oferta" | "plan";
+  /** Id del doc reclamado (`ofertas/{id}` o `planes/{id}`). */
+  objetivoId: string;
+  planId: string;
+  /** Qué se reclama, legible: "Lic. en X · 1er cuatrimestre 2026". */
+  titulo: string;
+  motivo: string;
+  creadoPor: string;
+  creadoEn: string; // ISO
+}
+
 /** Un armado posible de la inscripción: comisión elegida por código de materia. */
 export interface EscenarioSim {
   id: string;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, GraduationCap, Pencil, ChevronDown, Download, FileUp, CalendarClock } from "lucide-react";
+import { Search, GraduationCap, Pencil, ChevronDown, Download, FileUp, CalendarClock, Flag } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,7 @@ import { ReemplazarPlanDialog } from "@/components/plan/ReemplazarPlanDialog";
 import { useCatalogo, useFunciones, usePermisoPlan } from "@/store/useCatalogo";
 import { useCuenta } from "@/store/useCuenta";
 import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
+import { ReclamoDialog, type ObjetivoReclamo } from "@/components/ReclamoDialog";
 import { slugify } from "@/store/useAppStore";
 
 type Filtro = "todas" | EstadoMateria;
@@ -68,6 +69,7 @@ export function PlanEstudios() {
   const conSesion = useCuenta((s) => !!s.usuario);
   const { simulador } = useFunciones();
   const [cargandoHorarios, setCargandoHorarios] = useState(false);
+  const [reclamo, setReclamo] = useState<ObjetivoReclamo | null>(null);
 
   const descargarExcel = async () => {
     if (!carrera) return;
@@ -257,6 +259,24 @@ export function PlanEstudios() {
                 <FileUp className="size-3.5" /> Reemplazar con Excel
               </Button>
             )}
+            {planCatalogo && conSesion && !puedeEditarPlan && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="flex-1 sm:flex-none"
+                title="Avisarle al admin que el plan tiene errores (materias, años, correlativas)"
+                onClick={() =>
+                  setReclamo({
+                    tipo: "plan",
+                    objetivoId: planCatalogo.id,
+                    planId: planCatalogo.id,
+                    titulo: `Plan ${planCatalogo.nombre}${planCatalogo.universidad ? " · " + planCatalogo.universidad : ""}`,
+                  })
+                }
+              >
+                <Flag className="size-3.5" /> Reportar error
+              </Button>
+            )}
             {planCatalogo && conSesion && !simulador && (
               <Button
                 variant="ghost"
@@ -277,6 +297,7 @@ export function PlanEstudios() {
         plan={cargandoHorarios ? (planCatalogo ?? null) : null}
         onClose={() => setCargandoHorarios(false)}
       />
+      <ReclamoDialog objetivo={reclamo} onClose={() => setReclamo(null)} />
 
       {porAnio.map(({ anio, mats }) => (
         <Card key={anio} className="gap-3 py-3 sm:gap-6 sm:py-6">

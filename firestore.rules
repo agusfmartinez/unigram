@@ -17,6 +17,9 @@ rules_version = '2';
 // sesión: se crean con creadoPor = su uid y verificado = false. Nadie pisa lo
 // ajeno: quien lo creó puede corregirlo (sin verificarlo él mismo) y el admin
 // puede todo. Borrar, solo el admin.
+//   reclamos/{id} → un usuario avisa que un plan u horarios ajenos tienen
+//                   errores. Lo crea cualquiera con sesión; solo el admin lo
+//                   lee y lo borra (al resolverlo).
 //   admins/{uid}  → existe = ese usuario es admin. Se crea A MANO desde la
 //                   consola de Firebase: la app no puede escribirlo.
 service cloud.firestore {
@@ -61,6 +64,21 @@ service cloud.firestore {
       allow create: if esAdmin() || aporteNuevo();
       allow update: if esAdmin() || correccionPropia();
       allow delete: if esAdmin();
+    }
+
+    match /reclamos/{id} {
+      allow read, delete: if esAdmin();
+      allow update: if false;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(
+             ['tipo', 'objetivoId', 'planId', 'titulo', 'motivo', 'creadoPor', 'creadoEn'])
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.tipo in ['oferta', 'plan']
+        && request.resource.data.motivo is string
+        && request.resource.data.motivo.size() > 0
+        && request.resource.data.motivo.size() <= 1000
+        && request.resource.data.titulo is string
+        && request.resource.data.titulo.size() <= 300;
     }
 
     function esDuenio(uid) {

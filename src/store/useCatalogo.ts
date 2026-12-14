@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { OfertaCatalogo, PlanCatalogo, Universidad } from "@/types";
+import type { OfertaCatalogo, PlanCatalogo, Reclamo, Universidad } from "@/types";
 import { setCatalogo } from "@/lib/plantillas";
 import { carreraId, useAppStore } from "@/store/useAppStore";
 import { hayFirebase, useCuenta } from "@/store/useCuenta";
@@ -247,4 +247,21 @@ export function mensajeErrorCatalogo(e: unknown): string {
   if (code === "permission-denied")
     return "No tenés permiso: ese plan o universidad ya existe y lo cargó otra persona.";
   return (e as Error)?.message ?? String(e);
+}
+
+// ─── Reclamos ────────────────────────────────────────────────────────────────
+
+export async function enviarReclamo(r: Omit<Reclamo, "id" | "creadoEn">): Promise<void> {
+  const m = await modulo();
+  await m.crearReclamo({ ...r, creadoEn: new Date().toISOString() });
+}
+
+export async function cargarReclamos(): Promise<Reclamo[]> {
+  const m = await modulo();
+  return m.cargarReclamos();
+}
+
+export async function borrarReclamo(id: string): Promise<void> {
+  const m = await modulo();
+  await m.borrarReclamo(id);
 }
