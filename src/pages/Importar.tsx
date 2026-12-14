@@ -88,6 +88,8 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
   // Agregar carrera: universidad → plan del catálogo (o importar XLS).
   const [agregando, setAgregando] = useState(false);
   const [nuevoPlan, setNuevoPlan] = useState(false);
+  // true = se abrió desde "Mi universidad no está": arranca cargando una nueva.
+  const [uniNueva, setUniNueva] = useState(false);
   const planesCatalogo = useCatalogo((s) => s.planes);
   const universidades = useCatalogo((s) => s.universidades);
   // Grupo de cada plan: su universidad del catálogo o, si no tiene, el nombre.
@@ -120,8 +122,10 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
     }
   };
   const elegirUniversidad = (value: string) => {
-    if (value === "__nuevo__") setNuevoPlan(true);
-    else setUniElegida(value);
+    if (value === "__nuevo__") {
+      setUniNueva(true);
+      setNuevoPlan(true);
+    } else setUniElegida(value);
   };
 
   const [loading, setLoading] = useState<Record<Tipo, boolean>>({
@@ -446,8 +450,11 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
       {/* Diálogo de confirmación */}
       <AgregarPlanDialog
         open={nuevoPlan}
-        onClose={() => setNuevoPlan(false)}
-        universidadInicial={grupoSel}
+        onClose={() => {
+          setNuevoPlan(false);
+          setUniNueva(false);
+        }}
+        universidadInicial={uniNueva ? "__nueva__" : grupoSel}
         onListo={(msg) => {
           setAviso(msg);
           setAgregando(false);

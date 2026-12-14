@@ -77,7 +77,10 @@ export function AgregarPlanDialog({ open, onClose, universidadInicial, onListo }
 
   useEffect(() => {
     if (!open) return;
-    const inicial = universidades.some((u) => u.id === universidadInicial) ? universidadInicial! : "";
+    const inicial =
+      universidadInicial === NUEVA || universidades.some((u) => u.id === universidadInicial)
+        ? universidadInicial!
+        : "";
     setUniId(inicial);
     setUniNombre("");
     setUniSigla("");
@@ -213,8 +216,43 @@ export function AgregarPlanDialog({ open, onClose, universidadInicial, onListo }
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* Universidad */}
-          <div className="grid gap-3 sm:grid-cols-2">
+          {/* Universidad: de la lista, o una nueva (nombre + sigla) */}
+          {esNueva ? (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+                <div className="space-y-1.5">
+                  <Label>Nombre de la universidad</Label>
+                  <Input
+                    autoFocus
+                    value={uniNombre}
+                    onChange={(e) => setUniNombre(e.target.value)}
+                    placeholder="Universidad Nacional de…"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Sigla</Label>
+                  <Input value={uniSigla} onChange={(e) => setUniSigla(e.target.value)} placeholder="UNx" />
+                </div>
+              </div>
+              {uniRepetida && (
+                <p className="text-xs text-destructive">
+                  Ya existe "{uniRepetida.nombre}".{" "}
+                  <button type="button" className="underline" onClick={() => setUniId(uniRepetida.id)}>
+                    Usar esa
+                  </button>
+                </p>
+              )}
+              {universidades.length > 0 && !uniRepetida && (
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  onClick={() => setUniId("")}
+                >
+                  Mi universidad sí está: elegirla de la lista
+                </button>
+              )}
+            </div>
+          ) : (
             <div className="space-y-1.5">
               <Label>Universidad</Label>
               <Select value={uniId} onValueChange={setUniId}>
@@ -231,45 +269,24 @@ export function AgregarPlanDialog({ open, onClose, universidadInicial, onListo }
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label>
-                Facultad o instituto <span className="font-normal text-muted-foreground">(opcional)</span>
-              </Label>
-              <Input
-                list="agregar-plan-facultades"
-                value={facultad}
-                onChange={(e) => setFacultad(e.target.value)}
-                placeholder="Ej. Facultad de Ingeniería"
-              />
-              <datalist id="agregar-plan-facultades">
-                {(uni?.facultades ?? []).map((f) => (
-                  <option key={f} value={f} />
-                ))}
-              </datalist>
-            </div>
-          </div>
-
-          {esNueva && (
-            <div className="grid gap-3 rounded-lg bg-muted/40 p-3 sm:grid-cols-[1fr_8rem]">
-              <div className="space-y-1.5">
-                <Label>Nombre de la universidad</Label>
-                <Input
-                  value={uniNombre}
-                  onChange={(e) => setUniNombre(e.target.value)}
-                  placeholder="Universidad Nacional de…"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Sigla</Label>
-                <Input value={uniSigla} onChange={(e) => setUniSigla(e.target.value)} placeholder="UNx" />
-              </div>
-              {uniRepetida && (
-                <p className="text-xs text-destructive sm:col-span-2">
-                  Ya existe "{uniRepetida.nombre}": elegila de la lista.
-                </p>
-              )}
-            </div>
           )}
+
+          <div className="space-y-1.5">
+            <Label>
+              Facultad o instituto <span className="font-normal text-muted-foreground">(opcional)</span>
+            </Label>
+            <Input
+              list="agregar-plan-facultades"
+              value={facultad}
+              onChange={(e) => setFacultad(e.target.value)}
+              placeholder="Ej. Facultad de Ingeniería"
+            />
+            <datalist id="agregar-plan-facultades">
+              {(uni?.facultades ?? []).map((f) => (
+                <option key={f} value={f} />
+              ))}
+            </datalist>
+          </div>
 
           {/* Carrera + versión */}
           <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
