@@ -397,13 +397,13 @@ export function Importar({ onNavigate }: { onNavigate: (p: PageId) => void }) {
         {/* 4) De dónde sacar el archivo */}
         <div className="flex flex-col justify-center gap-3 rounded-xl bg-card px-5 py-4 text-sm ring-1 ring-border">
           <div>
-            <strong className="font-semibold">Si tu universidad usa SIU Guaraní</strong>
+            <strong className="font-semibold">Desde SIU Guaraní</strong>
             <p className="mt-0.5 text-muted-foreground">
               Reportes → Historia académica → Exportar a Excel, y subí ese archivo.
             </p>
           </div>
           <div>
-            <strong className="font-semibold">Si no</strong>
+            <strong className="font-semibold">Desde plantilla</strong>
             <p className="mt-0.5 text-muted-foreground">
               Descargá la plantilla con las materias de tu carrera, completá estado, nota y fecha, y
               subila acá.
