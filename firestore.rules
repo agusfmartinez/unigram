@@ -73,14 +73,18 @@ service cloud.firestore {
       allow update: if false;
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(
-             ['tipo', 'objetivoId', 'planId', 'titulo', 'motivo', 'creadoPor', 'creadoEn'])
+             ['tipo', 'objetivoId', 'planId', 'titulo', 'motivo', 'propuesta', 'creadoPor', 'creadoEn'])
         && request.resource.data.creadoPor == request.auth.uid
         && request.resource.data.tipo in ['oferta', 'plan']
         && request.resource.data.motivo is string
         && request.resource.data.motivo.size() > 0
         && request.resource.data.motivo.size() <= 1000
         && request.resource.data.titulo is string
-        && request.resource.data.titulo.size() <= 300;
+        && request.resource.data.titulo.size() <= 300
+        && (!('propuesta' in request.resource.data)
+            || (request.resource.data.propuesta.keys().hasOnly(['tituloIntermedio'])
+                && request.resource.data.propuesta.tituloIntermedio is list
+                && request.resource.data.propuesta.tituloIntermedio.size() <= 300));
     }
 
     function esDuenio(uid) {

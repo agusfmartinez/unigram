@@ -199,6 +199,8 @@ export interface Reclamo {
   /** Qué se reclama, legible: "Lic. en X · 1er cuatrimestre 2026". */
   titulo: string;
   motivo: string;
+  /** Cambio propuesto que el admin puede aplicar con un clic. */
+  propuesta?: { tituloIntermedio: string[] };
   creadoPor: string;
   creadoEn: string; // ISO
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, GraduationCap, Pencil, ChevronDown, Download, FileUp, CalendarClock, Flag } from "lucide-react";
+import { Search, GraduationCap, Pencil, ChevronDown, Download, FileUp, CalendarClock, Flag, Send } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,6 +70,23 @@ export function PlanEstudios() {
   const { simulador } = useFunciones();
   const [cargandoHorarios, setCargandoHorarios] = useState(false);
   const [reclamo, setReclamo] = useState<ObjetivoReclamo | null>(null);
+  // Título intermedio: si el plan compartido lo define, manda; si no, cada uno
+  // lo marca a mano y puede proponérselo al admin para todos.
+  const tituloDelPlan = !!planCatalogo?.materias.some((m) => m.tituloIntermedio);
+  const misMarcasTitulo = (carrera?.materias ?? []).filter((m) => m.tituloIntermedio);
+  const proponerTitulo = () => {
+    if (!planCatalogo) return;
+    setReclamo({
+      tipo: "plan",
+      objetivoId: planCatalogo.id,
+      planId: planCatalogo.id,
+      titulo: `Título intermedio para ${planCatalogo.nombre}`,
+      propuesta: { tituloIntermedio: misMarcasTitulo.map((m) => m.codigo) },
+      motivoInicial: `Propongo estas ${misMarcasTitulo.length} materias como título intermedio: ${misMarcasTitulo
+        .map((m) => m.nombre)
+        .join(", ")}.`.slice(0, 1000),
+    });
+  };
 
   const descargarExcel = async () => {
     if (!carrera) return;
@@ -277,6 +294,17 @@ export function PlanEstudios() {
                 <Flag className="size-3.5" /> Reportar error
               </Button>
             )}
+            {planCatalogo && conSesion && !puedeEditarPlan && !tituloDelPlan && misMarcasTitulo.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="flex-1 sm:flex-none"
+                title="Proponerle al admin tus marcas de título intermedio para todos los que cursan este plan"
+                onClick={proponerTitulo}
+              >
+                <Send className="size-3.5" /> Proponer título intermedio
+              </Button>
+            )}
             {planCatalogo && conSesion && !simulador && (
               <Button
                 variant="ghost"
@@ -470,6 +498,7 @@ export function PlanEstudios() {
       <EditMateriaDialog
         materia={editing}
         carreraId={carrera.id}
+        tituloDelPlan={tituloDelPlan}
         onClose={() => setEditing(null)}
       />
     </div>
@@ -481,10 +510,13 @@ export function PlanEstudios() {
 function EditMateriaDialog({
   materia,
   carreraId,
+  tituloDelPlan,
   onClose,
 }: {
   materia: Materia | null;
   carreraId: string;
+  /** El plan compartido define el título intermedio: no se marca a mano. */
+  tituloDelPlan: boolean;
   onClose: () => void;
 }) {
   const updateMateria = useAppStore((s) => s.updateMateria);
@@ -581,9 +613,11 @@ function EditMateriaDialog({
 
           <button
             type="button"
+            disabled={tituloDelPlan}
+            title={tituloDelPlan ? "Lo define el plan de estudios. Si está mal, usá \"Reportar error\"." : undefined}
             onClick={() => setTituloInt((v) => !v)}
             className={
-              "flex w-full items-center justify-between rounded-md border px-3 py-2 text-sm transition-colors " +
+              "flex w-full disabled:cursor-not-allowed disabled:opacity-70 items-center justify-between rounded-md border px-3 py-2 text-sm transition-colors " +
               (tituloInt
                 ? "border-chart-purple/40 bg-chart-purple/10 text-chart-purple"
                 : "border-border text-muted-foreground hover:bg-accent")
@@ -592,6 +626,11 @@ function EditMateriaDialog({
             <span>Cuenta para el título intermedio</span>
             <span className="font-mono text-xs">{tituloInt ? "SÍ" : "no"}</span>
           </button>
+          {tituloDelPlan && (
+            <p className="-mt-2 text-xs text-muted-foreground">
+              Lo define el plan de estudios. Si está mal, usá "Reportar error".
+            </p>
+          )}
         </div>
 
         <DialogFooter>

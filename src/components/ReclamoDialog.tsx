@@ -12,7 +12,10 @@ import { enviarReclamo } from "@/store/useCatalogo";
 import { useCuenta } from "@/store/useCuenta";
 import type { Reclamo } from "@/types";
 
-export type ObjetivoReclamo = Pick<Reclamo, "tipo" | "objetivoId" | "planId" | "titulo">;
+export type ObjetivoReclamo = Pick<Reclamo, "tipo" | "objetivoId" | "planId" | "titulo" | "propuesta"> & {
+  /** Texto inicial del motivo (para propuestas). */
+  motivoInicial?: string;
+};
 
 const MAX = 1000;
 
@@ -27,7 +30,7 @@ export function ReclamoDialog({ objetivo, onClose }: { objetivo: ObjetivoReclamo
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setMotivo("");
+    setMotivo(objetivo?.motivoInicial ?? "");
     setEstado("editando");
     setError(null);
   }, [objetivo]);
@@ -37,7 +40,9 @@ export function ReclamoDialog({ objetivo, onClose }: { objetivo: ObjetivoReclamo
     setEstado("enviando");
     setError(null);
     try {
-      await enviarReclamo({ ...objetivo, motivo: motivo.trim().slice(0, MAX), creadoPor: uid });
+      const { motivoInicial: _m, ...datos } = objetivo;
+      void _m;
+      await enviarReclamo({ ...datos, motivo: motivo.trim().slice(0, MAX), creadoPor: uid });
       setEstado("enviado");
     } catch (e) {
       setError("No se pudo enviar: " + (e as Error).message);
@@ -51,21 +56,22 @@ export function ReclamoDialog({ objetivo, onClose }: { objetivo: ObjetivoReclamo
     <Dialog open={objetivo != null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Reportar un error</DialogTitle>
+          <DialogTitle>{objetivo?.propuesta ? "Proponer un cambio" : "Reportar un error"}</DialogTitle>
           <DialogDescription>{objetivo?.titulo}</DialogDescription>
         </DialogHeader>
 
         {estado === "enviado" ? (
           <p className="text-sm">
-            Listo, el admin va a revisar {que}. Si hace falta, los corrige o los borra para que se
-            puedan volver a cargar.
+            {objetivo?.propuesta
+              ? "Listo, el admin va a revisar tu propuesta. Si la aprueba, la ven todos los que cursan este plan."
+              : `Listo, el admin va a revisar ${que}. Si hace falta, los corrige o los borra para que se puedan volver a cargar.`}
           </p>
         ) : !uid ? (
           <p className="text-sm text-muted-foreground">Iniciá sesión para reportar un error.</p>
         ) : (
           <div className="space-y-1.5">
             <label htmlFor="reclamo-motivo" className="text-sm font-medium">
-              ¿Qué está mal?
+              {objetivo?.propuesta ? "Comentario para el admin" : "¿Qué está mal?"}
             </label>
             <textarea
               id="reclamo-motivo"

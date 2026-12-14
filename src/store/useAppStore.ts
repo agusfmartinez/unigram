@@ -211,6 +211,9 @@ function materiasDelCatalogo(c: Carrera): Carrera {
   if (!plan) return c;
   const delPlan = new Map(plan.materias.map((m) => [m.codigo, m]));
   const quitadas = new Set(plan.materiasQuitadas ?? []);
+  // Si el plan define un título intermedio, manda sobre las marcas a mano; si
+  // no define ninguno, cada uno conserva las suyas.
+  const defineTitulo = plan.materias.some((m) => m.tituloIntermedio);
   let changed = false;
   const materias: Materia[] = [];
   for (const m of c.materias) {
@@ -233,6 +236,7 @@ function materiasDelCatalogo(c: Carrera): Carrera {
       creditos: p.creditos,
       modulo: p.modulo,
       ...(p.categoriaAca ? { categoriaAca: p.categoriaAca } : {}),
+      ...(defineTitulo ? { tituloIntermedio: !!p.tituloIntermedio } : {}),
     };
     const distinto =
       sync.nombre !== m.nombre ||
@@ -242,7 +246,8 @@ function materiasDelCatalogo(c: Carrera): Carrera {
       sync.tipo !== m.tipo ||
       sync.creditos !== m.creditos ||
       sync.modulo !== m.modulo ||
-      sync.categoriaAca !== m.categoriaAca;
+      sync.categoriaAca !== m.categoriaAca ||
+      !!sync.tituloIntermedio !== !!m.tituloIntermedio;
     if (distinto) changed = true;
     materias.push(distinto ? sync : m);
   }

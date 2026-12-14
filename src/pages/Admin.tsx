@@ -102,6 +102,23 @@ export function Admin() {
     leerReclamos();
   }, []);
 
+  /** Aplica al plan del catálogo el título intermedio propuesto y cierra el reclamo. */
+  const aplicarPropuesta = async (r: Reclamo, p: PlanCatalogo) => {
+    const codigos = new Set(r.propuesta?.tituloIntermedio ?? []);
+    setError(null);
+    try {
+      await publicarPlan({
+        ...p,
+        materias: p.materias.map((m) => ({ ...m, tituloIntermedio: codigos.has(m.codigo) })),
+        actualizadoEn: new Date().toISOString(),
+      });
+      await resolverReclamo(r);
+      setAviso(`Título intermedio aplicado a ${p.nombre}.`);
+    } catch (e) {
+      setError("No se pudo aplicar: " + (e as Error).message);
+    }
+  };
+
   const resolverReclamo = async (r: Reclamo) => {
     setError(null);
     try {
@@ -309,12 +326,42 @@ export function Admin() {
                             <CalendarDays className="size-3.5" /> Ver horarios
                           </Button>
                         )}
-                        <Button size="sm" onClick={() => resolverReclamo(r)}>
-                          <Check className="size-3.5" /> Resuelto
+                        {r.propuesta && p && (
+                          <Button size="sm" onClick={() => aplicarPropuesta(r, p)}>
+                            <BadgeCheck className="size-3.5" /> Aplicar al plan
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant={r.propuesta ? "outline" : "default"}
+                          onClick={() => resolverReclamo(r)}
+                        >
+                          <Check className="size-3.5" /> {r.propuesta ? "Descartar" : "Resuelto"}
                         </Button>
                       </div>
                     </div>
                     <p className="text-sm whitespace-pre-wrap">{r.motivo}</p>
+                    {r.propuesta && p && (
+                      <details className="text-sm">
+                        <summary className="cursor-pointer text-muted-foreground">
+                          {r.propuesta.tituloIntermedio.length} materias propuestas para el título
+                          intermedio
+                          {p.materias.some((m) => m.tituloIntermedio) &&
+                            " (el plan ya tiene uno: se reemplaza)"}
+                        </summary>
+                        <ul className="mt-1 columns-1 text-xs sm:columns-2">
+                          {p.materias
+                            .filter((m) => r.propuesta!.tituloIntermedio.includes(m.codigo))
+                            .sort((a, b) => (a.anio ?? 99) - (b.anio ?? 99))
+                            .map((m) => (
+                              <li key={m.codigo}>
+                                {m.anio ? `${m.anio}° · ` : ""}
+                                {m.nombre} <span className="font-mono text-muted-foreground">({m.codigo})</span>
+                              </li>
+                            ))}
+                        </ul>
+                      </details>
+                    )}
                   </li>
                 );
               })}
