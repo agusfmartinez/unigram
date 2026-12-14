@@ -306,6 +306,29 @@ function planPorAnios(items: ItemPdf[]): PlanParseResult {
       .map((m) => m.codigo);
     if (corr.length > 0) correlatividades[codigo] = corr;
   }
+  // Se dejan solo las del final de cada cadena: si una materia del grupo ya es
+  // correlativa (directa o indirecta) de otra del grupo, pedirla es redundante.
+  // Mismo requisito, muchas menos flechas en el mapa.
+  const completas = { ...correlatividades };
+  const previas = new Map<string, Set<string>>();
+  const todasLasPrevias = (c: string): Set<string> => {
+    const ya = previas.get(c);
+    if (ya) return ya;
+    const out = new Set<string>();
+    previas.set(c, out); // corta ciclos
+    for (const d of completas[c] ?? []) {
+      out.add(d);
+      for (const e of todasLasPrevias(d)) out.add(e);
+    }
+    return out;
+  };
+  for (const { codigo } of porAnios) {
+    const lista = completas[codigo];
+    if (!lista) continue;
+    correlatividades[codigo] = lista.filter(
+      (c) => !lista.some((d) => d !== c && todasLasPrevias(d).has(c)),
+    );
+  }
 
   return {
     carrera: {
