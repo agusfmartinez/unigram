@@ -23,8 +23,7 @@ export async function leerItemsPdf(file: File): Promise<ItemPdf[]> {
   try {
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
-      const { items: crudos } = await page.getTextContent();
-      for (const it of crudos) {
+      for (const it of await textosDePagina(page)) {
         if (!("str" in it)) continue;
         const texto = it.str.trim();
         if (!texto) continue;
@@ -33,6 +32,25 @@ export async function leerItemsPdf(file: File): Promise<ItemPdf[]> {
     }
   } finally {
     await doc.destroy();
+  }
+  return items;
+}
+
+type Pagina = Awaited<ReturnType<Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs")["getDocument"]>["promise"]>["getPage"]>>;
+type ItemTexto = Awaited<ReturnType<Pagina["getTextContent"]>>["items"][number];
+
+/**
+ * Igual que page.getTextContent(), pero leyendo el stream con getReader():
+ * getTextContent lo recorre con `for await`, y los navegadores de celular
+ * viejos no tienen ReadableStream iterable ("t is not async iterable").
+ */
+async function textosDePagina(page: Pagina): Promise<ItemTexto[]> {
+  const reader = page.streamTextContent().getReader();
+  const items: ItemTexto[] = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    items.push(...(value as { items: ItemTexto[] }).items);
   }
   return items;
 }
