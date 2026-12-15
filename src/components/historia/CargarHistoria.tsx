@@ -7,8 +7,8 @@ import { leerHistoria } from "@/lib/parsers/leerArchivo";
 import { slugify, useActiveCarrera, useAppStore, type ResumenImportHistoria } from "@/store/useAppStore";
 
 /**
- * Subir la historia académica: zona para soltar el archivo (XLS del SIU, PDF o
- * plantilla) y, al lado, de dónde sacarlo. La usan Mis datos y el asistente
+ * Subir la historia académica: zona para soltar el archivo (XLS del SIU, PDF, CSV
+ * o plantilla) y, al lado, de dónde sacarlo. La usan Mis datos y el asistente
  * inicial.
  */
 export function CargarHistoria({
@@ -56,6 +56,12 @@ export function CargarHistoria({
           <strong className="font-semibold">Desde SIU Guaraní</strong>
           <p className="mt-0.5 text-muted-foreground">
             Reportes → Historia académica → Exportar a Excel, y subí ese archivo.
+          </p>
+        </div>
+        <div>
+          <strong className="font-semibold">Desde el campus de tu universidad</strong>
+          <p className="mt-0.5 text-muted-foreground">
+            Si te deja exportar tus notas (PDF o CSV, como la UdeMM), subí ese archivo tal cual.
           </p>
         </div>
         <div>
@@ -136,7 +142,7 @@ function ZonaArchivo({
       <input
         ref={ref}
         type="file"
-        accept=".xls,.xlsx,.pdf"
+        accept=".xls,.xlsx,.pdf,.csv"
         className="hidden"
         onChange={(e) => {
           if (e.target.files?.[0]) onFile(e.target.files[0]);

@@ -135,7 +135,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
 
     const notasDist = [10, 9, 8, 7, 6].map((n) => ({
       nota: n,
-      count: notas.filter((x) => x === n).length,
+      count: notas.filter((x) => Math.floor(x) === n).length,
     }));
 
     const tecnico = principales.filter((m) => m.tituloIntermedio);

@@ -544,7 +544,8 @@ function EditMateriaDialog({
     const t = notaStr.trim().toUpperCase();
     if (t === "") return null;
     if (t === "C") return "C";
-    const n = parseInt(t, 10);
+    // Algunas universidades ponen notas con decimales (UdeMM: 9.88).
+    const n = Math.round(parseFloat(t.replace(",", ".")) * 100) / 100;
     return Number.isNaN(n) ? null : Math.min(10, Math.max(1, n));
   };
 

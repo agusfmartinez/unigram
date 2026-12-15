@@ -21,3 +21,4 @@ dev-dist
 /docs/**/*.pdf
 /docs/**/*.xls
 /docs/**/*.xlsx
+/docs/**/*.csv

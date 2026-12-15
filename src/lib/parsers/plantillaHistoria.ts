@@ -102,7 +102,7 @@ export function parsePlantillaHistoria(rows: Row[]): HistoriaParseResult {
     if (!estado || estado.startsWith("pend")) continue;
 
     const notaCruda = c.nota >= 0 ? String(row[c.nota] ?? "").trim() : "";
-    const n = parseInt(notaCruda, 10);
+    const n = Math.round(parseFloat(notaCruda.replace(",", ".")) * 100) / 100;
     const notaNum = Number.isNaN(n) ? null : n;
     if (notaCruda && (notaNum == null || notaNum < 1 || notaNum > 10))
       avisos.push(`Fila ${i + 1} (${nombre}): la nota "${notaCruda}" no es de 1 a 10, se ignoró.`);

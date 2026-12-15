@@ -22,8 +22,14 @@ export async function leerPlan(file: File): Promise<PlanParseResult> {
   return { ...(await parsePlanEstudios(file)), formato: "siu" };
 }
 
-/** Historia académica: PDF (UNLAM), plantilla de Unigram o XLS del SIU. */
+export const esCsv = (file: File) => file.type === "text/csv" || /\.csv$/i.test(file.name);
+
+/** Historia académica: PDF (UNLAM), CSV (UdeMM), plantilla de Unigram o XLS del SIU. */
 export async function leerHistoria(file: File): Promise<HistoriaParseResult> {
+  if (esCsv(file)) {
+    const { parseHistoriaCsv } = await import("./parseHistoriaCsv");
+    return parseHistoriaCsv(file);
+  }
   if (esPdf(file)) {
     const { parseHistoriaPdf } = await import("./parseHistoriaPdf");
     return parseHistoriaPdf(file);
