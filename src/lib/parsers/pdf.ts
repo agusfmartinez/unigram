@@ -11,8 +11,10 @@ export interface ItemPdf {
 /** Textos del PDF con su posición, en el orden en que los escribe el documento. */
 export async function leerItemsPdf(file: File): Promise<ItemPdf[]> {
   const [pdfjs, { default: workerUrl }] = await Promise.all([
-    import("pdfjs-dist"),
-    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+    // Build "legacy": trae polyfills (Promise.withResolvers y otros) para
+    // navegadores de celular que todavía no los tienen.
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
