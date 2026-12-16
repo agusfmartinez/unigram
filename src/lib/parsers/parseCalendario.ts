@@ -259,9 +259,9 @@ export function mismoDepartamento(delCalendario: string, facultad: string): bool
 }
 
 /**
- * Lo que le importa a un alumno: la inscripción a materias de su departamento
- * y el inicio y fin de clases. Lo demás (finales, verificaciones, trámites,
- * escuelas, ingreso) queda guardado pero no se muestra.
+ * Lo que le importa a un alumno: la inscripción a materias de su departamento,
+ * la inscripción a finales y el inicio y fin de clases. Lo demás (mesas,
+ * verificaciones, trámites, escuelas, ingreso) queda guardado pero no se muestra.
  *
  * Inscripción: si el calendario indica el día de su departamento, solo ese
  * (sin el día "todos los departamentos" de esa sección); si no lo indica (lo
@@ -272,7 +272,7 @@ export function mismoDepartamento(delCalendario: string, facultad: string): bool
 export function eventosPara(eventos: EventoAcademico[], facultad: string | undefined): EventoAcademico[] {
   const utiles = eventos.filter(
     (e) =>
-      ((e.tipo === "inscripcion" && !/ex[aá]men/i.test(e.titulo)) || e.tipo === "clases") &&
+      (e.tipo === "inscripcion" || e.tipo === "clases") &&
       !e.departamentos.includes("Escuelas") &&
       !/ingresantes/i.test(e.titulo),
   );
@@ -281,7 +281,7 @@ export function eventosPara(eventos: EventoAcademico[], facultad: string | undef
   // "Inicio de clases" hay varios al año: se aclara de qué cuatrimestre.
   const conCuatri = (e: EventoAcademico, extra = ""): EventoAcademico => ({
     ...e,
-    titulo: `${e.titulo}${extra} · ${cuatrimestreCorto(e.seccion)}`,
+    titulo: `${tituloCorto(e.titulo)}${extra} · ${cuatrimestreCorto(e.seccion)}`,
   });
   if (!utiles.some(esMio))
     // Sin saber su departamento: cada día de inscripción dice de cuál es.
@@ -298,8 +298,16 @@ export function eventosPara(eventos: EventoAcademico[], facultad: string | undef
     .map((e) => conCuatri(e));
 }
 
-/** "Tercer Cuatrimestre 2026 - Curso de verano 2027" → "curso de verano". */
+/** "Inscripción a exámenes finales, libres y acreditaciones" → "Inscripción a finales". */
+const tituloCorto = (t: string) => (/inscripci.*ex[aá]men/i.test(t) ? "Inscripción a finales" : t);
+
+/**
+ * "Tercer Cuatrimestre 2026 - Curso de verano 2027" → "curso de verano";
+ * "Instancia Febrero-Marzo 2027" → "turno febrero-marzo".
+ */
 function cuatrimestreCorto(seccion: string): string {
+  const instancia = seccion.match(/instancia\s+([a-z\u00c0-\u00ff-]+)/i);
+  if (instancia) return `turno ${instancia[1].toLowerCase()}`;
   if (/verano/i.test(seccion)) return "curso de verano";
   if (/primer/i.test(seccion)) return "1er cuatrimestre";
   if (/segundo/i.test(seccion)) return "2do cuatrimestre";
@@ -308,7 +316,10 @@ function cuatrimestreCorto(seccion: string): string {
 
 /** Horario que le toca según la paridad del DNI (o todos los turnos si no la eligió). */
 export function horarioPara(e: EventoAcademico, paridad: "par" | "impar" | null): string | undefined {
-  if (!e.turnos?.length) return e.horario;
+  // "Inicio: 10 h. Finalización: 18 h" → "10 a 18 h" (se corrige al mostrar:
+  // así sirve también para lo ya publicado).
+  if (!e.turnos?.length)
+    return e.horario?.replace(/^inicio:\s*(\d+)\s*h\.?\s*finalizaci[oó]n:\s*(\d+)\s*h\.?$/i, "$1 a $2 h");
   const elegidos = paridad ? e.turnos.filter((t) => t.dni === paridad || t.dni === "todos") : e.turnos;
   return elegidos
     .map((t) => `${t.dni === "todos" ? "Todos" : `DNI ${t.dni}`}: ${t.horario}`)
