@@ -232,25 +232,35 @@ export function Admin() {
 
   const tablaPlanes = (lista: PlanCatalogo[]) =>
     lista.length === 0 ? (
-      <p className="py-3 text-sm text-muted-foreground">Todavía no hay planes publicados.</p>
+      <p className="px-4 py-4 text-sm text-muted-foreground">Todavía no hay planes publicados.</p>
     ) : (
       <div className="overflow-x-auto">
-        <Table>
+        {/* Anchos fijos: las columnas quedan alineadas entre universidades. */}
+        <Table className="min-w-[820px] table-fixed [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 [&_td:last-child]:pr-3">
+          <colgroup>
+            <col />
+            <col className="w-[22%]" />
+            <col className="w-24" />
+            <col className="w-28" />
+            <col className="w-32" />
+            <col className="w-28" />
+            <col className="w-24" />
+          </colgroup>
           <TableHeader>
-            <TableRow>
-              <TableHead>Carrera / plan</TableHead>
-              <TableHead>Facultad</TableHead>
-              <TableHead className="text-right">Materias</TableHead>
-              <TableHead className="text-right">Con correlativas</TableHead>
-              <TableHead>Oferta</TableHead>
-              <TableHead>Actualizado</TableHead>
-              <TableHead className="w-20" />
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="text-xs text-muted-foreground">Carrera / plan</TableHead>
+              <TableHead className="text-xs text-muted-foreground">Facultad</TableHead>
+              <TableHead className="text-right text-xs text-muted-foreground">Materias</TableHead>
+              <TableHead className="text-right text-xs text-muted-foreground">Correlativas</TableHead>
+              <TableHead className="text-xs text-muted-foreground">Oferta</TableHead>
+              <TableHead className="text-xs text-muted-foreground">Actualizado</TableHead>
+              <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
             {lista.map((p) => (
               <TableRow key={p.id}>
-                <TableCell>
+                <TableCell className="whitespace-normal">
                   <div className="font-medium">
                     {p.nombre}
                     {p.verificado === false && <MarcaAporte />}
@@ -259,7 +269,9 @@ export function Admin() {
                     {p.codigo} · {p.version}
                   </div>
                 </TableCell>
-                <TableCell className="text-sm">{p.facultad || "—"}</TableCell>
+                <TableCell className="truncate text-sm" title={p.facultad || undefined}>
+                  {p.facultad || "—"}
+                </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {p.materias.filter((m) => m.esPrincipal).length}
                   <span className="text-muted-foreground">
@@ -631,8 +643,8 @@ export function Admin() {
             const lista = planesDe(u.id);
             const cal = calendarios.find((c) => c.id === u.id);
             return (
-              <section key={u.id} className="space-y-2 border-t pt-5 first-of-type:border-t-0 first-of-type:pt-0">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+              <section key={u.id} className="overflow-hidden rounded-xl border">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b bg-muted/50 px-4 py-3">
                   <div className="min-w-0">
                     <h3 className="font-semibold">
                       {u.nombre}
@@ -684,8 +696,8 @@ export function Admin() {
           })}
 
           {sinUniversidad.length > 0 && (
-            <section className="space-y-2 border-t pt-5">
-              <div>
+            <section className="overflow-hidden rounded-xl border border-destructive/40">
+              <div className="border-b border-destructive/30 bg-destructive/5 px-4 py-3">
                 <h3 className="font-semibold text-destructive">Planes sin universidad</h3>
                 <p className="text-xs text-muted-foreground">
                   Usá el lápiz para asignarles una universidad del catálogo.
