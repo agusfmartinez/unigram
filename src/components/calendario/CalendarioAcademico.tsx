@@ -122,25 +122,31 @@ export function CalendarioAcademicoCard({
               <Flag className="size-3.5" /> Reportar error
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={onSincronizar}>
-            <RefreshCw className="size-3.5" /> Sincronizar
-          </Button>
+          {/* Publicar el calendario para todos pide sesión. */}
+          {uid && (
+            <Button variant="outline" size="sm" onClick={onSincronizar}>
+              <RefreshCw className="size-3.5" /> Sincronizar
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
         {!calendario ? (
           <p className="max-w-prose text-sm text-pretty text-muted-foreground">
-            Todavía nadie cargó el calendario de la {sigla}. Sincronizalo desde la página oficial
-            (tarda un minuto) y les aparecen a todos sus días de inscripción y el inicio y fin de
-            clases.
+            Todavía nadie cargó el calendario de la {sigla}.{" "}
+            {uid
+              ? "Sincronizalo desde la página oficial (tarda un minuto) y les aparecen a todos sus días de inscripción y el inicio y fin de clases."
+              : "Iniciá sesión para cargarlo desde la página oficial: tarda un minuto y les sirve a todos."}
           </p>
         ) : (
           <>
             <ParidadDni />
             {lista.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No quedan fechas por delante. Si la universidad ya publicó el calendario nuevo,
-                sincronizalo.
+                No quedan fechas por delante.{" "}
+                {uid
+                  ? "Si la universidad ya publicó el calendario nuevo, sincronizalo."
+                  : "Si la universidad ya publicó el calendario nuevo, iniciá sesión para actualizarlo."}
               </p>
             ) : (
               <ul className="divide-y">
@@ -159,7 +165,8 @@ export function CalendarioAcademicoCard({
                 `calendario oficial de la ${sigla}`
               )}{" "}
               el {new Date(calendario.actualizadoEn).toLocaleDateString("es-AR")}. Si alguna no
-              coincide, vale la de la {sigla}: avisanos con "Reportar error".
+              coincide, vale la de la {sigla}
+              {uid ? ': avisanos con "Reportar error".' : "."}
             </p>
           </>
         )}
