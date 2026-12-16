@@ -7,6 +7,7 @@ import { DateInput } from "@/components/ui/date-input";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -23,7 +24,8 @@ import { colorPromedio, notaEnEdicion, notaValida, redondearPromedio } from "@/l
 import { useAppStore } from "@/store/useAppStore";
 import { useTurnos } from "@/store/useCatalogo";
 import type { PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
-import type { Cursada, Materia, Turno } from "@/types";
+import { aprobacionPorFinal, MAX_LLAMADOS } from "@/lib/finales";
+import type { Cursada, LlamadoFinal, Materia, Turno } from "@/types";
 
 // Modal de una materia en curso: info de cursada (comisión, días, turno, aula,
 // profesores, link) y exámenes. Se abre desde el Dashboard y el Calendario.
@@ -124,16 +126,9 @@ function ExamRow({
   );
 }
 
-// ─── Modal de cursada (comisión / días / turno) ──────────────────────────────
+// ─── Modal de una materia en curso o regularizada ────────────────────────────
 
-export function EnCursoModal({
-  materia,
-  carreraId,
-  cursada,
-  onClose,
-  seccionInicial = "info",
-  onTerminar,
-}: {
+type PropsModal = {
   materia: Materia | null;
   carreraId: string;
   cursada: Cursada | undefined;
@@ -141,11 +136,116 @@ export function EnCursoModal({
   /** Sección del acordeón abierta al abrir (ej. "examenes" desde un parcial). */
   seccionInicial?: "info" | "examenes";
   /**
-   * "Terminar materia": guarda la cursada y pasa al editor de la materia, ya
-   * como aprobada con la nota y la fecha que salen de la cursada.
+   * "Terminar materia": guarda y pasa al editor de la materia, ya como
+   * aprobada con la nota y la fecha que salen de la cursada o de los finales.
    */
   onTerminar?: (materia: Materia, prellenado: PrellenadoMateria) => void;
-}) {
+};
+
+/**
+ * Se abre desde el Dashboard, el Calendario y el plan. En curso: la cursada
+ * (comisión, días, parciales). Regularizada: los llamados a final.
+ */
+export function EnCursoModal(props: PropsModal) {
+  return props.materia?.estado === "regularizada" ? <FinalesModal {...props} /> : <CursadaModal {...props} />;
+}
+
+function FinalesModal({ materia, carreraId, cursada, onClose, onTerminar }: PropsModal) {
+  const updateCursada = useAppStore((s) => s.updateCursada);
+  const [llamados, setLlamados] = useState<LlamadoFinal[]>([]);
+  const [lastId, setLastId] = useState<string | null>(null);
+  if (!materia && lastId !== null) setLastId(null);
+  if (materia && materia.id !== lastId) {
+    setLastId(materia.id);
+    setLlamados(cursada?.finales?.length ? cursada.finales : [{}]);
+  }
+
+  const cambiar = (i: number, patch: LlamadoFinal) =>
+    setLlamados((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const notasOk = llamados.every((l) => notaValida(l.nota ?? ""));
+
+  const guardar = () => {
+    if (!materia) return;
+    const finales = llamados
+      .map((l) => ({ fecha: l.fecha?.trim() || undefined, nota: l.nota?.trim() || undefined }))
+      .filter((l) => l.fecha || l.nota);
+    updateCursada(carreraId, materia.id, { finales: finales.length ? finales : undefined });
+  };
+  const save = () => {
+    if (!notasOk) return;
+    guardar();
+    onClose();
+  };
+  const terminar = () => {
+    if (!materia || !onTerminar || !notasOk) return;
+    guardar();
+    const { nota, fecha } = aprobacionPorFinal(llamados);
+    onClose();
+    setTimeout(() => onTerminar(materia, { estado: "aprobado", nota, fecha }), 0);
+  };
+
+  return (
+    <Dialog open={!!materia} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="break-words pr-6">{materia?.nombre}</DialogTitle>
+          <DialogDescription>
+            Regularizada: anotá las fechas de los llamados a final y la nota cuando la tengas.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          {llamados.map((l, i) => (
+            <ExamRow
+              key={i}
+              label={`Llamado ${i + 1}`}
+              nota={l.nota ?? ""}
+              setNota={(v) => cambiar(i, { nota: v })}
+              fecha={l.fecha ?? ""}
+              setFecha={(v) => cambiar(i, { fecha: v })}
+              onRemove={llamados.length > 1 ? () => setLlamados((ls) => ls.filter((_, j) => j !== i)) : undefined}
+            />
+          ))}
+          {llamados.length < MAX_LLAMADOS && (
+            <AddChip label="+ Otro llamado" onClick={() => setLlamados((ls) => [...ls, {}])} />
+          )}
+        </div>
+
+        <DialogFooter className="sm:justify-between">
+          {onTerminar ? (
+            <Button
+              variant="ghost"
+              onClick={terminar}
+              disabled={!notasOk}
+              title="Marcarla como aprobada con la nota y la fecha del último final aprobado"
+            >
+              Terminar materia
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button onClick={save} disabled={!notasOk}>
+              Guardar
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CursadaModal({
+  materia,
+  carreraId,
+  cursada,
+  onClose,
+  seccionInicial = "info",
+  onTerminar,
+}: PropsModal) {
   const updateCursada = useAppStore((s) => s.updateCursada);
   const turnos = useTurnos(carreraId);
   const [comision, setComision] = useState("");
@@ -168,7 +268,6 @@ export function EnCursoModal({
   const [showRec1, setShowRec1] = useState(false);
   const [showRec2, setShowRec2] = useState(false);
   const [showFinal, setShowFinal] = useState(false);
-  const [regularizada, setRegularizada] = useState(false);
   // Acordeón: solo una sección abierta a la vez.
   const [seccion, setSeccion] = useState<"info" | "examenes">("info");
   const [lastId, setLastId] = useState<string | null>(null);
@@ -198,8 +297,7 @@ export function EnCursoModal({
     setFechaExamen(cursada?.fechaExamen ?? "");
     setShowRec1(!!cursada?.recuperatorio1 || !!cursada?.fechaRecuperatorio1);
     setShowRec2(!!cursada?.recuperatorio2 || !!cursada?.fechaRecuperatorio2);
-    setShowFinal(!!cursada?.final || !!cursada?.fechaExamen || !!cursada?.regularizada);
-    setRegularizada(!!cursada?.regularizada);
+    setShowFinal(!!cursada?.final || !!cursada?.fechaExamen);
   }
 
   const quitarRec1 = () => {
@@ -295,7 +393,6 @@ export function EnCursoModal({
       fechaRecuperatorio1: fechaRec1.trim() || undefined,
       fechaRecuperatorio2: fechaRec2.trim() || undefined,
       fechaExamen: fechaExamen.trim() || undefined,
-      regularizada: regularizada || undefined,
     });
   };
 
@@ -307,30 +404,6 @@ export function EnCursoModal({
         </DialogHeader>
 
         <div className="space-y-2">
-          <button
-            type="button"
-            onClick={() => {
-              setRegularizada((v) => !v);
-              if (!regularizada) {
-                setShowFinal(true);
-                setSeccion("examenes");
-              }
-            }}
-            aria-pressed={regularizada}
-            className={cn(
-              "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
-              regularizada ? "border-warning/50 bg-warning/10" : "hover:bg-accent",
-            )}
-          >
-            <span>
-              <span className="font-medium">Ya terminé de cursar, me falta el final</span>
-              <span className="block text-xs text-muted-foreground">
-                Deja de ocupar días en la semana; el final sigue en el calendario.
-              </span>
-            </span>
-            <span className="font-mono text-xs">{regularizada ? "SÍ" : "no"}</span>
-          </button>
-
           {/* Acordeón 1: info de la materia */}
           <Acordeon
             titulo="Información de la materia"

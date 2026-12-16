@@ -16,7 +16,7 @@ import {
 import { EmptyState } from "@/components/EmptyState";
 import { StatusBadge, NotaCircle } from "@/components/StatusBadge";
 import { cn } from "@/lib/utils";
-import { estaAprobada } from "@/lib/estado";
+import { estaAprobada, habilitaCursar } from "@/lib/estado";
 import {
   useActiveCarrera,
   useAppStore,
@@ -139,7 +139,7 @@ export function PlanEstudios() {
       if (m.estado !== "pendiente") continue;
       out.set(
         m.codigo,
-        (correlatividades[m.codigo] ?? []).filter((c) => !estaAprobada(porCodigo.get(c)?.estado ?? "pendiente")),
+        (correlatividades[m.codigo] ?? []).filter((c) => !habilitaCursar(porCodigo.get(c)?.estado ?? "pendiente")),
       );
     }
     return out;
@@ -188,6 +188,10 @@ export function PlanEstudios() {
             <TabsTrigger className="px-1.5 text-xs sm:px-2 sm:text-sm" value="en_curso">
               <span className="sm:hidden">Curso</span>
               <span className="hidden sm:inline">En curso</span>
+            </TabsTrigger>
+            <TabsTrigger className="px-1.5 text-xs sm:px-2 sm:text-sm" value="regularizada">
+              <span className="sm:hidden">Regul.</span>
+              <span className="hidden sm:inline">Regularizadas</span>
             </TabsTrigger>
             <TabsTrigger className="px-1.5 text-xs sm:px-2 sm:text-sm" value="pendiente">
               <span className="sm:hidden">Pend.</span>
@@ -402,15 +406,20 @@ export function PlanEstudios() {
                               compartida
                             </Badge>
                           )}
-                          {m.estado === "en_curso" && (
+                          {(m.estado === "en_curso" || m.estado === "regularizada") && (
                             <Button
                               variant="outline"
                               size="sm"
                               onClick={() => setCursadaDe(m)}
-                              title="Comisión, días, aula y fechas de parciales"
+                              title={
+                                m.estado === "en_curso"
+                                  ? "Comisión, días, aula y fechas de parciales"
+                                  : "Fechas y notas de los llamados a final"
+                              }
                               className="h-6 shrink-0 px-2 text-[11px] font-normal"
                             >
-                              <CalendarClock className="size-3" /> Ver cursada
+                              <CalendarClock className="size-3" />
+                              {m.estado === "en_curso" ? "Ver cursada" : "Ver finales"}
                             </Button>
                           )}
                         </div>
@@ -448,8 +457,15 @@ export function PlanEstudios() {
                             {corrs.map((c) => {
                               const mat = materias.find((x) => x.codigo === c);
                               const ok = mat ? estaAprobada(mat.estado) : false;
+                              const regular = mat?.estado === "regularizada";
                               const cursando = mat?.estado === "en_curso";
-                              const estadoTxt = ok ? "aprobada" : cursando ? "en curso" : "pendiente";
+                              const estadoTxt = ok
+                                ? "aprobada"
+                                : regular
+                                  ? "regularizada (falta el final)"
+                                  : cursando
+                                    ? "en curso"
+                                    : "pendiente";
                               return (
                                 <button
                                   key={c}
@@ -459,7 +475,9 @@ export function PlanEstudios() {
                                     "rounded px-1.5 py-0.5 font-mono text-[10px] transition-transform hover:scale-110",
                                     ok
                                       ? "bg-aprobado/15 text-aprobado"
-                                      : cursando
+                                      : regular
+                                        ? "bg-regularizada/15 text-regularizada"
+                                        : cursando
                                         ? "bg-en-curso/15 text-en-curso"
                                         : "bg-muted text-muted-foreground ring-1 ring-border ring-inset",
                                   )}

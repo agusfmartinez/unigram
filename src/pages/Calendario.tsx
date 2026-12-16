@@ -103,6 +103,8 @@ export function Calendario() {
       push(c.fechaRecuperatorio1, mat, "R1", "Recuperatorio 1");
       push(c.fechaRecuperatorio2, mat, "R2", "Recuperatorio 2");
       push(c.fechaExamen, mat, "Final", "Final");
+      if (mat.estado === "regularizada")
+        (c.finales ?? []).forEach((l, i) => push(l.fecha, mat, "Final", `Final (llamado ${i + 1})`));
     }
     return map;
   }, [materias, cursadas, ver]);
@@ -128,8 +130,7 @@ export function Calendario() {
     const map: Record<number, Materia[]> = {};
     for (const mat of materias) {
       const c = cursadas[mat.id];
-      // Regularizada: solo le queda el final, ya no ocupa días de cursada.
-      if (mat.estado !== "en_curso" || !c?.dias || c.regularizada) continue;
+      if (mat.estado !== "en_curso" || !c?.dias) continue;
       for (const d of c.dias) {
         const idx = DIA_IDX[d];
         if (idx === undefined) continue;

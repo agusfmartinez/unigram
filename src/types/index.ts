@@ -1,6 +1,10 @@
 // ─── Domain types ──────────────────────────────────────────────────────────
 
-export type EstadoMateria = "aprobado" | "en_curso" | "pendiente" | "equivalencia";
+/**
+ * regularizada: cursada aprobada, falta rendir el final. Ya habilita las
+ * correlativas siguientes para cursar.
+ */
+export type EstadoMateria = "aprobado" | "en_curso" | "regularizada" | "pendiente" | "equivalencia";
 export type Turno = "manana" | "tarde" | "noche";
 export type TipoMateria = "materia" | "credito";
 export type Nota = number | "C" | null;
@@ -53,11 +57,13 @@ export interface Cursada {
   fechaRecuperatorio1?: string;
   fechaRecuperatorio2?: string;
   fechaExamen?: string; // fecha del examen final (DD/MM/YYYY)
-  /**
-   * Cursada terminada, solo falta el final: la materia sigue en curso (para
-   * agendar el final) pero ya no ocupa días de la semana.
-   */
-  regularizada?: boolean;
+  /** Llamados a final de una materia regularizada (hasta 5), en orden. */
+  finales?: LlamadoFinal[];
+}
+
+export interface LlamadoFinal {
+  fecha?: string; // DD/MM/YYYY
+  nota?: string; // vacía = todavía no rendido
 }
 
 /** Entrada del historial académico (SIU la exporta sin distinción de carrera). */

@@ -113,7 +113,7 @@ export function ReemplazarPlanDialog({ carrera, onClose }: Props) {
   const propias = new Map((carrera?.materias ?? []).map((m) => [m.codigo, m.estado]));
   const quitadasConEstado = (d?.quitadas ?? []).filter((m) => {
     const e = propias.get(m.codigo);
-    return e && (estaAprobada(e) || e === "en_curso");
+    return e && (estaAprobada(e) || e === "en_curso" || e === "regularizada");
   });
 
   const lista = (ms: Materia[]) =>

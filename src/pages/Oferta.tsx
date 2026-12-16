@@ -21,7 +21,7 @@ import {
 import { EmptyState } from "@/components/EmptyState";
 import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
 import { cn } from "@/lib/utils";
-import { estaAprobada } from "@/lib/estado";
+import { estaAprobada, habilitaCursar } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { nombreCuatrimestre, ofertasDePlan, useCatalogo } from "@/store/useCatalogo";
 import type { ComisionOferta, EscenarioSim, Franja, Materia, Turno } from "@/types";
@@ -142,7 +142,7 @@ export function Oferta({ onNavigate }: { onNavigate?: (p: "plan" | "dashboard") 
   // que las aprueba antes de la inscripción).
   const faltantesDe = useMemo(() => {
     const ok = (m?: Materia) =>
-      !!m && (estaAprobada(m.estado) || (suponerEnCurso && m.estado === "en_curso"));
+      !!m && (habilitaCursar(m.estado) || (suponerEnCurso && m.estado === "en_curso"));
     return (codigo: string): Materia[] =>
       (carrera?.correlatividades[codigo] ?? [])
         .map((c) => materiaPorCodigo.get(c) ?? ({ codigo: c, nombre: c, estado: "pendiente" } as Materia))
@@ -279,7 +279,7 @@ export function Oferta({ onNavigate }: { onNavigate?: (p: "plan" | "dashboard") 
         profesores: e.comision.docente || undefined,
         dias: dias.length ? dias : undefined,
         turno: t ? TURNO_DE[t] : undefined,
-        regularizada: undefined,
+        finales: undefined,
       });
     }
     setInscribiendo(false);
@@ -356,6 +356,7 @@ export function Oferta({ onNavigate }: { onNavigate?: (p: "plan" | "dashboard") 
               <span className="font-mono">{m.codigo}</span>
               {m.anio ? ` · ${m.anio}° año` : ""}
               {m.estado === "en_curso" && " · la estás cursando"}
+              {m.estado === "regularizada" && " · regularizada"}
               {faltan.length > 0 && (
                 <span className="text-destructive">
                   {" "}· te falta {faltan.map((f) => f.nombre).join(", ")}

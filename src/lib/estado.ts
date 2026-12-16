@@ -58,6 +58,12 @@ export function estadoMeta(estado: EstadoMateria): EstadoMeta {
         className: "bg-en-curso/15 text-en-curso border-en-curso/20",
         color: "var(--en-curso)",
       };
+    case "regularizada":
+      return {
+        label: "◐ Regularizada",
+        className: "bg-regularizada/15 text-regularizada border-regularizada/20",
+        color: "var(--regularizada)",
+      };
     case "equivalencia":
       return {
         label: "≈ Equivalencia",
@@ -78,4 +84,15 @@ export function estaAprobada(estado: EstadoMateria): boolean {
   return estado === "aprobado" || estado === "equivalencia";
 }
 
-export const ESTADOS: EstadoMateria[] = ["pendiente", "en_curso", "aprobado", "equivalencia"];
+/**
+ * Cuenta como correlativa cumplida para cursar: aprobada, por equivalencia o
+ * regularizada (con el final pendiente se puede cursar la siguiente).
+ */
+export function habilitaCursar(estado: EstadoMateria): boolean {
+  return estaAprobada(estado) || estado === "regularizada";
+}
+
+/** Nota con la que se aprueba un final. */
+export const NOTA_APROBACION_FINAL = 4;
+
+export const ESTADOS: EstadoMateria[] = ["pendiente", "en_curso", "regularizada", "aprobado", "equivalencia"];

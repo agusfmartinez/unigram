@@ -14,7 +14,7 @@ const INSTRUCCIONES = [
   ["Una fila por materia, en la hoja \"Historia\". No cambies los títulos ni los códigos."],
   [""],
   ["Columna", "Qué va"],
-  ["Estado", "Aprobada, Equivalencia o En curso. Vacía = pendiente (no la cursaste o no la aprobaste todavía)."],
+  ["Estado", "Aprobada, Equivalencia, Regularizada o En curso. Vacía = pendiente (no la cursaste o no la aprobaste todavía)."],
   ["Nota", "La nota final, de 1 a 10 (opcional)."],
   ["Fecha", "Fecha de aprobación, DD/MM/AAAA (opcional)."],
   [""],
@@ -25,6 +25,7 @@ const ESTADO_TXT: Partial<Record<Materia["estado"], string>> = {
   aprobado: "Aprobada",
   equivalencia: "Equivalencia",
   en_curso: "En curso",
+  regularizada: "Regularizada",
 };
 
 /** Descarga la plantilla con las materias del plan y su estado actual. */
@@ -113,6 +114,8 @@ export function parsePlantillaHistoria(rows: Row[]): HistoriaParseResult {
       entradas.push({ ...base, tipo: "Examen", nota: nota || "Aprobado", notaNum: nota ? Number(nota) : null, resultado: "Aprobado" });
     } else if (estado.startsWith("equiv")) {
       entradas.push({ ...base, tipo: "Equivalencia", nota, notaNum: nota ? Number(nota) : null, resultado: "Equivalencia" });
+    } else if (estado.startsWith("regular")) {
+      entradas.push({ ...base, tipo: "Regularidad", nota: "", notaNum: null, resultado: "Regularizada" });
     } else if (estado.includes("curso")) {
       entradas.push({ ...base, tipo: "En curso", nota: "", notaNum: null, resultado: "En curso" });
     } else {

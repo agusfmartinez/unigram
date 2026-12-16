@@ -18,6 +18,7 @@ import { DIAS, EnCursoModal } from "@/components/materia/EnCursoModal";
 import type { TurnoInfo } from "@/lib/turnos";
 import { useCalendarioDeCarrera, useTurnos } from "@/store/useCatalogo";
 import { cuatrimestresDelCalendario } from "@/lib/calendarioAcademico";
+import { proximoLlamado } from "@/lib/finales";
 import { EditMateriaDialog, type PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
 import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import {
@@ -30,7 +31,7 @@ import {
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/EmptyState";
 import { ProximosAcademicos } from "@/components/calendario/CalendarioAcademico";
-import { notaColorVar, estaAprobada, colorPromedio } from "@/lib/estado";
+import { notaColorVar, estaAprobada, colorPromedio, habilitaCursar } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { GraduationCap } from "lucide-react";
 
@@ -123,6 +124,8 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
     const aprobadas = principales.filter((m) => estaAprobada(m.estado));
     // En curso incluye ACA/AU: son materias que se cursan y ocupan un día.
     const enCurso = materias.filter((m) => m.estado === "en_curso");
+    // Regularizadas: cursada aprobada, falta rendir el final.
+    const regularizadas = materias.filter((m) => m.estado === "regularizada");
     const pendientes = principales.filter((m) => m.estado === "pendiente");
 
     // Notas del plan (solo materias con nota numérica). Consistente con el resto.
@@ -168,6 +171,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
       principales,
       aprobadas,
       enCurso,
+      regularizadas,
       pendientes,
       notas,
       promedio,
@@ -246,7 +250,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
 
       <ProximosAcademicos carreraId={carrera.id} onVer={() => onNavigate?.("calendario")} />
 
-      {stats.enCurso.length > 0 && (
+      {(stats.enCurso.length > 0 || stats.regularizadas.length > 0) && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
             <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -265,6 +269,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
             <SemanaCursada
               turnos={turnos}
               materias={stats.enCurso}
+              regularizadas={stats.regularizadas}
               cursadas={cursadas}
               onAbrir={setEditCursada}
             />
@@ -273,7 +278,11 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
       )}
 
       {carrera && (
-        <ProximosEventos materias={stats.enCurso} cursadas={cursadas} carrera={carrera} />
+        <ProximosEventos
+          materias={[...stats.enCurso, ...stats.regularizadas]}
+          cursadas={cursadas}
+          carrera={carrera}
+        />
       )}
 
       <div className={cn("grid gap-4", hayTecnico && "lg:grid-cols-2")}>
@@ -400,7 +409,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
                   const corrs = correlatividades[m.codigo] ?? [];
                   const habilitada = corrs.every((c) => {
                     const mat = materias.find((x) => x.codigo === c);
-                    return mat ? estaAprobada(mat.estado) : false;
+                    return mat ? habilitaCursar(mat.estado) : false;
                   });
                   return (
                     <TableRow
@@ -479,7 +488,7 @@ function ProximosEventos({
     if (!c) continue;
 
     // Cursada de hoy (dentro del cuatrimestre).
-    if (!c.regularizada && c.dias?.includes(DIAS_SEMANA[hoy.getDay()]) && dentroCuatri(hoy)) {
+    if (m.estado === "en_curso" && c.dias?.includes(DIAS_SEMANA[hoy.getDay()]) && dentroCuatri(hoy)) {
       eventos.push({ dias: 0, fecha: ddmm(hoy), texto: `Hoy cursás ${m.nombre}`, tipo: "cursada" });
     }
 
@@ -490,6 +499,9 @@ function ProximosEventos({
       [c.fechaRecuperatorio1, "Recuperatorio 1"],
       [c.fechaRecuperatorio2, "Recuperatorio 2"],
       [c.fechaExamen, "Final"],
+      ...(m.estado === "regularizada"
+        ? (c.finales ?? []).filter((l) => !l.nota).map((l): [string | undefined, string] => [l.fecha, "Final"])
+        : []),
     ];
     for (const [f, label] of exs) {
       const dt = parseFechaDate(f);
@@ -574,24 +586,22 @@ const ORDEN_TURNO: Record<Turno, number> = { manana: 0, tarde: 1, noche: 2 };
 function SemanaCursada({
   turnos,
   materias,
+  regularizadas,
   cursadas,
   onAbrir,
 }: {
   turnos: TurnoInfo[];
   materias: Materia[];
+  regularizadas: Materia[];
   cursadas: Record<string, Cursada>;
   onAbrir: (m: Materia) => void;
 }) {
-  // Regularizadas: ya no se cursan, solo falta el final.
-  const finalPendiente = materias.filter((m) => cursadas[m.id]?.regularizada);
   const conHorario = materias
     .map((m) => ({ m, c: cursadas[m.id] }))
     .filter((x): x is { m: Materia; c: Cursada & { turno: Turno; dias: string[] } } =>
-      Boolean(!x.c?.regularizada && x.c?.turno && x.c.dias && x.c.dias.length > 0),
+      Boolean(x.c?.turno && x.c.dias && x.c.dias.length > 0),
     );
-  const sinHorario = materias.filter(
-    (m) => !cursadas[m.id]?.regularizada && !conHorario.some((x) => x.m.id === m.id),
-  );
+  const sinHorario = materias.filter((m) => !conHorario.some((x) => x.m.id === m.id));
   const hoy = DIAS_SEMANA[new Date().getDay()];
 
   const clasesDe = (dia: string) =>
@@ -680,18 +690,18 @@ function SemanaCursada({
         </div>
       )}
 
-      {finalPendiente.length > 0 && (
+      {regularizadas.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Cursada terminada, falta el final:</p>
+          <p className="text-xs text-muted-foreground">Regularizadas, con el final pendiente:</p>
           <div className="flex flex-wrap gap-2">
-            {finalPendiente.map((m) => {
-              const f = cursadas[m.id]?.fechaExamen;
+            {regularizadas.map((m) => {
+              const f = proximoLlamado(cursadas[m.id])?.fecha;
               return (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => onAbrir(m)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs transition-colors hover:border-warning"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-regularizada/40 bg-regularizada/10 px-2.5 py-1.5 text-xs transition-colors hover:border-regularizada"
                 >
                   {m.nombre}
                   <span className="text-muted-foreground">{f ? `· final ${f.slice(0, 5)}` : "· sin fecha de final"}</span>

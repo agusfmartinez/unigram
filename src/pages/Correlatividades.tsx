@@ -23,7 +23,7 @@ import {
 import { EmptyState } from "@/components/EmptyState";
 import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import { cn } from "@/lib/utils";
-import { estadoMeta, estaAprobada } from "@/lib/estado";
+import { estadoMeta, habilitaCursar } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { guardarCorrelativasCatalogo, usePermisoPlan } from "@/store/useCatalogo";
 import type { Materia } from "@/types";
@@ -158,7 +158,7 @@ export function Correlatividades({ onNavigate }: { onNavigate?: (p: "plan") => v
       // Una correlativa que no está en el plan cuenta como faltante (por código).
       const faltan = (correlatividades[m.codigo] ?? [])
         .map((c) => porCodigo.get(c) ?? ({ codigo: c, nombre: c, estado: "pendiente" } as Materia))
-        .filter((c) => !estaAprobada(c.estado));
+        .filter((c) => !habilitaCursar(c.estado));
       if (faltan.length === 0) hab.add(m.codigo);
       else falt.set(m.codigo, faltan);
     }
@@ -361,6 +361,7 @@ export function Correlatividades({ onNavigate }: { onNavigate?: (p: "plan") => v
         {[
           { color: "var(--aprobado)", label: "Aprobada" },
           { color: "var(--en-curso)", label: "En curso" },
+          { color: "var(--regularizada)", label: "Regularizada" },
           { color: "var(--warning)", label: "Equivalencia" },
         ].map((l) => (
           <div key={l.label} className="flex items-center gap-2">
@@ -601,7 +602,7 @@ function sugerirProximas(
   const aprobadaSi = (codigo: string, nueva: string) => {
     if (codigo === nueva) return true;
     const m = porCodigo.get(codigo);
-    return !!m && estaAprobada(m.estado);
+    return !!m && habilitaCursar(m.estado);
   };
   return pendientes
     .filter((m) => habilitadas.has(m.codigo))
@@ -704,6 +705,7 @@ function InfoSeleccion({
     aprobado: "ya la aprobaste",
     equivalencia: "aprobada por equivalencia",
     en_curso: "la estás cursando",
+    regularizada: "regularizada, te falta el final (ya habilita las siguientes)",
   };
   if (materia.estado !== "pendiente") return <>{nombre}: {ESTADO_TXT[materia.estado]}.</>;
   if (habilitada) return <>{nombre}: podés cursarla, tenés todas sus correlativas.</>;

@@ -44,19 +44,23 @@ const esAprobado = (h: EntradaHistoria) =>
   /^(c\b|aprobad|promocion)/i.test(h.nota.trim());
 const esEnCurso = (h: EntradaHistoria) =>
   /en curso/i.test(h.tipo) || /en curso/i.test(h.resultado);
+// Solo la plantilla de historia de Unigram marca regularizadas (el SIU no).
+const esRegularizada = (h: EntradaHistoria) => h.resultado === "Regularizada";
 
 const masReciente = (a: EntradaHistoria, b: EntradaHistoria) =>
   fechaKey(b.fecha).localeCompare(fechaKey(a.fecha));
 
 /**
- * Descarta datos de cursada de materias que ya no están en curso. Las cursadas
- * viven aparte del plan y solo tienen sentido mientras estado === "en_curso".
+ * Descarta datos de cursada de materias que ya no están en curso ni
+ * regularizadas (estas guardan ahí los llamados a final).
  */
 function prunearCursadas(
   materias: Materia[],
   cursadas: Record<string, Cursada>,
 ): Record<string, Cursada> {
-  const enCurso = new Set(materias.filter((m) => m.estado === "en_curso").map((m) => m.id));
+  const enCurso = new Set(
+    materias.filter((m) => m.estado === "en_curso" || m.estado === "regularizada").map((m) => m.id),
+  );
   const out: Record<string, Cursada> = {};
   for (const [id, c] of Object.entries(cursadas)) {
     if (enCurso.has(id)) out[id] = c;
@@ -88,6 +92,7 @@ function mergeEstados(materias: Materia[], historia: EntradaHistoria[]): Materia
     if (aprob[0])
       return { ...m, estado: "aprobado", nota: aprob[0].notaNum ?? m.nota, fecha: aprob[0].fecha || m.fecha };
 
+    if (entries.some(esRegularizada)) return { ...m, estado: "regularizada" };
     if (entries.some(esEnCurso)) return { ...m, estado: "en_curso" };
 
     // El import no marca esta materia como cursada/aprobada. La historia nueva
@@ -472,7 +477,7 @@ export const useAppStore = create<AppState>()(
             );
             // Si la materia dejó de estar en curso, se borra su cursada.
             const cursadas =
-              patch.estado && patch.estado !== "en_curso"
+              patch.estado && patch.estado !== "en_curso" && patch.estado !== "regularizada"
                 ? prunearCursadas(materias, c.cursadas)
                 : c.cursadas;
             return { ...c, materias, cursadas };

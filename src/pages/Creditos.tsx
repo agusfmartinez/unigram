@@ -28,7 +28,8 @@ import type { Materia } from "@/types";
 
 type Grupo = "UC" | "AU" | "EF" | "Otros";
 
-const rango = (m: Materia) => (estaAprobada(m.estado) ? 0 : m.estado === "en_curso" ? 1 : 2);
+const rango = (m: Materia) =>
+  estaAprobada(m.estado) ? 0 : m.estado === "en_curso" || m.estado === "regularizada" ? 1 : 2;
 
 function grupoDe(m: Materia): Grupo {
   if (m.codigo.startsWith("AU_") || m.nombre.startsWith("AU_")) return "AU";
