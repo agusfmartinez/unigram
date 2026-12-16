@@ -259,17 +259,51 @@ export function mismoDepartamento(delCalendario: string, facultad: string): bool
 }
 
 /**
- * Eventos que le tocan a un alumno de esa facultad. Si la facultad no coincide
- * con ningún departamento del calendario (otra forma de escribirla), van todos.
+ * Lo que le importa a un alumno: la inscripción a materias de su departamento
+ * y el inicio y fin de clases. Lo demás (finales, verificaciones, trámites,
+ * escuelas, ingreso) queda guardado pero no se muestra.
+ *
+ * Inscripción: si el calendario indica el día de su departamento, solo ese
+ * (sin el día "todos los departamentos" de esa sección); si no lo indica (lo
+ * que todavía no está desglosado), la general. Si la facultad no coincide con
+ * ningún departamento del calendario (otra forma de escribirla), van todos
+ * los días.
  */
 export function eventosPara(eventos: EventoAcademico[], facultad: string | undefined): EventoAcademico[] {
-  const sinIngreso = eventos.filter((e) => e.tipo !== "ingreso");
-  if (!facultad) return sinIngreso;
-  const reconocida = sinIngreso.some((e) => e.departamentos.some((d) => mismoDepartamento(d, facultad)));
-  if (!reconocida) return sinIngreso;
-  return sinIngreso.filter(
-    (e) => e.departamentos.length === 0 || e.departamentos.some((d) => mismoDepartamento(d, facultad)),
+  const utiles = eventos.filter(
+    (e) =>
+      ((e.tipo === "inscripcion" && !/ex[aá]men/i.test(e.titulo)) || e.tipo === "clases") &&
+      !e.departamentos.includes("Escuelas") &&
+      !/ingresantes/i.test(e.titulo),
   );
+  const esMio = (e: EventoAcademico) =>
+    !!facultad && e.departamentos.some((d) => mismoDepartamento(d, facultad));
+  // "Inicio de clases" hay varios al año: se aclara de qué cuatrimestre.
+  const conCuatri = (e: EventoAcademico, extra = ""): EventoAcademico => ({
+    ...e,
+    titulo: `${e.titulo}${extra} · ${cuatrimestreCorto(e.seccion)}`,
+  });
+  if (!utiles.some(esMio))
+    // Sin saber su departamento: cada día de inscripción dice de cuál es.
+    return utiles.map((e) =>
+      conCuatri(e, e.departamentos.length ? ` (${e.departamentos.join(", ")})` : ""),
+    );
+  const seccionesConDiaPropio = new Set(utiles.filter(esMio).map((e) => e.seccion));
+  return utiles
+    .filter((e) =>
+      e.departamentos.length > 0
+        ? esMio(e)
+        : !(/todos los departamentos/i.test(e.titulo) && seccionesConDiaPropio.has(e.seccion)),
+    )
+    .map((e) => conCuatri(e));
+}
+
+/** "Tercer Cuatrimestre 2026 - Curso de verano 2027" → "curso de verano". */
+function cuatrimestreCorto(seccion: string): string {
+  if (/verano/i.test(seccion)) return "curso de verano";
+  if (/primer/i.test(seccion)) return "1er cuatrimestre";
+  if (/segundo/i.test(seccion)) return "2do cuatrimestre";
+  return seccion;
 }
 
 /** Horario que le toca según la paridad del DNI (o todos los turnos si no la eligió). */

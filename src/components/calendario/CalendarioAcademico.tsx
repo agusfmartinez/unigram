@@ -123,8 +123,8 @@ export function CalendarioAcademicoCard({
         {!calendario ? (
           <p className="max-w-prose text-sm text-pretty text-muted-foreground">
             Todavía nadie cargó el calendario de la {sigla}. Sincronizalo desde la página oficial
-            (tarda un minuto) y les aparecen a todos las fechas de inscripción, verificación y
-            finales.
+            (tarda un minuto) y les aparecen a todos sus días de inscripción y el inicio y fin de
+            clases.
           </p>
         ) : (
           <>
