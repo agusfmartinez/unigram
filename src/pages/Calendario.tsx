@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { CalendarioAcademicoCard, useEventosAcademicos } from "@/components/calendario/CalendarioAcademico";
 import { horarioPara } from "@/lib/parsers/parseCalendario";
 import { abrirSincronizar } from "@/store/useSincronizarCalendario";
-import { useActiveCarrera } from "@/store/useAppStore";
+import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { usePreferencias } from "@/store/usePreferencias";
 import { useTurnos } from "@/store/useCatalogo";
 import type { EventoAcademico, Materia } from "@/types";
@@ -61,7 +61,8 @@ interface Examen {
 
 type Abierta = { materia: Materia; seccion: "info" | "examenes" } | null;
 
-export function Calendario() {
+export function Calendario({ onNavigate }: { onNavigate?: (p: "plan") => void }) {
+  const setFocusMateria = useAppStore((s) => s.setFocusMateria);
   const carrera = useActiveCarrera();
   const hoy = new Date();
   const [ver, setVer] = useState({ y: hoy.getFullYear(), m: hoy.getMonth() }); // m: 0-11
@@ -424,6 +425,14 @@ export function Calendario() {
         seccionInicial={abierta?.seccion}
         onClose={() => setAbierta(null)}
         onTerminar={(materia, prellenado) => setTerminando({ materia, prellenado })}
+        onVerEnPlan={
+          onNavigate
+            ? (m) => {
+                setFocusMateria(m.codigo);
+                onNavigate("plan");
+              }
+            : undefined
+        }
       />
 
       <EditMateriaDialog

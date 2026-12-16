@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ExternalLink, X } from "lucide-react";
+import { ChevronDown, ExternalLink, ListChecks, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -140,6 +140,8 @@ type PropsModal = {
    * aprobada con la nota y la fecha que salen de la cursada o de los finales.
    */
   onTerminar?: (materia: Materia, prellenado: PrellenadoMateria) => void;
+  /** Ir a la materia en el plan de estudios (no se pasa desde el plan mismo). */
+  onVerEnPlan?: (materia: Materia) => void;
 };
 
 /**
@@ -161,7 +163,28 @@ export function EnCursoModal(props: PropsModal) {
   );
 }
 
-function FinalesModal({ materia, carreraId, cursada, onClose, onTerminar }: PropsModal) {
+/** Link chico bajo el título: cierra el modal y lleva a la materia en el plan. */
+function VerEnPlan({
+  materia,
+  onVerEnPlan,
+  onClose,
+}: Pick<PropsModal, "materia" | "onVerEnPlan" | "onClose">) {
+  if (!materia || !onVerEnPlan) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onClose();
+        onVerEnPlan(materia);
+      }}
+      className="inline-flex w-fit items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:text-primary hover:underline"
+    >
+      <ListChecks className="size-3.5" /> Ver en el plan de estudios
+    </button>
+  );
+}
+
+function FinalesModal({ materia, carreraId, cursada, onClose, onTerminar, onVerEnPlan }: PropsModal) {
   const updateCursada = useAppStore((s) => s.updateCursada);
   const [llamados, setLlamados] = useState<LlamadoFinal[]>([]);
   const [lastId, setLastId] = useState<string | null>(null);
@@ -200,6 +223,7 @@ function FinalesModal({ materia, carreraId, cursada, onClose, onTerminar }: Prop
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="break-words pr-6">{materia?.nombre}</DialogTitle>
+          <VerEnPlan materia={materia} onVerEnPlan={onVerEnPlan} onClose={onClose} />
           <DialogDescription>
             Regularizada: anotá las fechas de los llamados a final y la nota cuando la tengas.
           </DialogDescription>
@@ -256,6 +280,7 @@ function CursadaModal({
   onClose,
   seccionInicial = "info",
   onTerminar,
+  onVerEnPlan,
 }: PropsModal) {
   const updateCursada = useAppStore((s) => s.updateCursada);
   const updateMateria = useAppStore((s) => s.updateMateria);
@@ -436,6 +461,7 @@ function CursadaModal({
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="break-words pr-6">{materia?.nombre}</DialogTitle>
+          <VerEnPlan materia={materia} onVerEnPlan={onVerEnPlan} onClose={onClose} />
         </DialogHeader>
 
         <div className="space-y-2">

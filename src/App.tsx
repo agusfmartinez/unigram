@@ -100,7 +100,7 @@ export default function App() {
       case "correlatividades":
         return <Correlatividades onNavigate={navigate} />;
       case "calendario":
-        return <Calendario />;
+        return <Calendario onNavigate={navigate} />;
       case "oferta":
         return funciones.simulador ? <Oferta onNavigate={navigate} /> : <Dashboard onNavigate={navigate} />;
       case "importar":

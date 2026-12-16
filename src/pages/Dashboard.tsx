@@ -371,6 +371,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
           cursada={editCursada ? cursadas[editCursada.id] : undefined}
           onClose={() => setEditCursada(null)}
           onTerminar={(materia, prellenado) => setTerminando({ materia, prellenado })}
+          onVerEnPlan={(m) => irAPlan(m.codigo)}
         />
       )}
 
