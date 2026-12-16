@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { CalendarioCatalogo, OfertaCatalogo, PlanCatalogo, Reclamo, Universidad } from "@/types";
 import { setCatalogo } from "@/lib/plantillas";
+import { turnosDe, type TurnoInfo } from "@/lib/turnos";
 import { carreraId, useAppStore } from "@/store/useAppStore";
 import { hayFirebase, useCuenta } from "@/store/useCuenta";
 
@@ -197,6 +198,19 @@ export function useCalendarioDeCarrera(carreraId: string | undefined): {
   const universidad = plan ? universidadDe(plan, universidades) : undefined;
   const calendario = universidad ? calendarios.find((c) => c.id === universidad.id) : undefined;
   return { plan, universidad, calendario };
+}
+
+/**
+ * Turnos (mañana, tarde, noche) con el horario de la universidad de la
+ * carrera: por su plan del catálogo o, si es un plan propio, por el nombre.
+ */
+export function useTurnos(carreraId: string | undefined): TurnoInfo[] {
+  const { universidad } = useCalendarioDeCarrera(carreraId);
+  const nombre = useAppStore((s) => s.carreras.find((c) => c.id === carreraId)?.universidad);
+  const porNombre = useCatalogo((s) =>
+    nombre ? s.universidades.find((u) => u.nombre.trim().toLowerCase() === nombre.trim().toLowerCase()) : undefined,
+  );
+  return turnosDe(universidad ?? porNombre);
 }
 
 /** "2026-1C" → "1er cuatrimestre 2026". */

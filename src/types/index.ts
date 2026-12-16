@@ -143,6 +143,11 @@ export interface Universidad {
   sigla: string;
   /** Facultades, institutos o departamentos donde se agrupan sus carreras. */
   facultades: string[];
+  /**
+   * Horario de cada turno ("HH:MM"), si no es el de siempre (8–12, 14–18,
+   * 18–22). Ej.: en la UNLaM la noche es de 19 a 23.
+   */
+  turnos?: Partial<Record<Turno, { desde: string; hasta: string }>>;
   creadoPor?: string;
   /** Igual que en PlanCatalogo: false = aportada por un usuario, sin revisar. */
   verificado?: boolean;

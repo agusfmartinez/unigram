@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { colorPromedio, redondearPromedio } from "@/lib/estado";
 import { useAppStore } from "@/store/useAppStore";
+import { useTurnos } from "@/store/useCatalogo";
 import type { PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
 import type { Cursada, Materia, Turno } from "@/types";
 
@@ -28,11 +29,6 @@ import type { Cursada, Materia, Turno } from "@/types";
 // profesores, link) y exámenes. Se abre desde el Dashboard y el Calendario.
 
 export const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-export const TURNOS: { id: Turno; label: string; horas: string }[] = [
-  { id: "manana", label: "Mañana", horas: "08–12 hs" },
-  { id: "tarde", label: "Tarde", horas: "14–18 hs" },
-  { id: "noche", label: "Noche", horas: "18–22 hs" },
-];
 
 function AddChip({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -148,6 +144,7 @@ export function EnCursoModal({
   onTerminar?: (materia: Materia, prellenado: PrellenadoMateria) => void;
 }) {
   const updateCursada = useAppStore((s) => s.updateCursada);
+  const turnos = useTurnos(carreraId);
   const [comision, setComision] = useState("");
   const [dias, setDias] = useState<string[]>([]);
   const [turno, setTurno] = useState<Turno | undefined>(undefined);
@@ -377,7 +374,7 @@ export function EnCursoModal({
                   <SelectValue placeholder="Elegí turno" />
                 </SelectTrigger>
                 <SelectContent>
-                  {TURNOS.map((t) => (
+                  {turnos.map((t) => (
                     <SelectItem key={t.id} value={t.id}>
                       {t.label} ({t.horas})
                     </SelectItem>

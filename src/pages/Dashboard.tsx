@@ -14,7 +14,9 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { Cursada, Materia, Turno } from "@/types";
-import { DIAS, TURNOS, EnCursoModal } from "@/components/materia/EnCursoModal";
+import { DIAS, EnCursoModal } from "@/components/materia/EnCursoModal";
+import type { TurnoInfo } from "@/lib/turnos";
+import { useTurnos } from "@/store/useCatalogo";
 import { EditMateriaDialog, type PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
 import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import {
@@ -97,6 +99,7 @@ function AvanceCard({ titulo, pct, gradient }: { titulo: string; pct: number; gr
 
 export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendario") => void }) {
   const carrera = useActiveCarrera();
+  const turnos = useTurnos(carrera?.id);
   const setFocusMateria = useAppStore((s) => s.setFocusMateria);
   const [editCursada, setEditCursada] = useState<Materia | null>(null);
   // "Terminar materia": editor de la materia, ya como aprobada.
@@ -259,6 +262,7 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
           </CardHeader>
           <CardContent>
             <SemanaCursada
+              turnos={turnos}
               materias={stats.enCurso}
               cursadas={cursadas}
               onAbrir={setEditCursada}
@@ -567,10 +571,12 @@ const ORDEN_TURNO: Record<Turno, number> = { manana: 0, tarde: 1, noche: 2 };
  * materias sin días/turno cargados aparecen abajo para completarlas.
  */
 function SemanaCursada({
+  turnos,
   materias,
   cursadas,
   onAbrir,
 }: {
+  turnos: TurnoInfo[];
   materias: Materia[];
   cursadas: Record<string, Cursada>;
   onAbrir: (m: Materia) => void;
@@ -631,7 +637,7 @@ function SemanaCursada({
                   <div className="px-1 pb-1 text-xs text-muted-foreground/70">Sin clases</div>
                 ) : (
                   clases.map(({ m, c }) => {
-                    const t = TURNOS.find((x) => x.id === c.turno)!;
+                    const t = turnos.find((x) => x.id === c.turno)!;
                     return (
                       <button
                         key={m.id}

@@ -12,7 +12,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
-import { EnCursoModal, TURNOS } from "@/components/materia/EnCursoModal";
+import { EnCursoModal } from "@/components/materia/EnCursoModal";
 import { EditMateriaDialog, type PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
 import { cn } from "@/lib/utils";
 import { CalendarioAcademicoCard, useEventosAcademicos } from "@/components/calendario/CalendarioAcademico";
@@ -20,6 +20,7 @@ import { horarioPara } from "@/lib/parsers/parseCalendario";
 import { abrirSincronizar } from "@/store/useSincronizarCalendario";
 import { useActiveCarrera } from "@/store/useAppStore";
 import { usePreferencias } from "@/store/usePreferencias";
+import { useTurnos } from "@/store/useCatalogo";
 import type { EventoAcademico, Materia } from "@/types";
 
 const MESES = [
@@ -70,6 +71,7 @@ export function Calendario() {
   const [terminando, setTerminando] = useState<{ materia: Materia; prellenado: PrellenadoMateria } | null>(null);
   const { eventos: academicos } = useEventosAcademicos(carrera?.id);
   const paridad = usePreferencias((s) => s.paridadDni);
+  const turnos = useTurnos(carrera?.id);
 
   const materias = carrera?.materias ?? [];
   const cursadas = carrera?.cursadas ?? {};
@@ -380,7 +382,7 @@ export function Calendario() {
                 ))}
                 {selCursadas.map((m) => {
                   const c = cursadas[m.id];
-                  const t = TURNOS.find((x) => x.id === c?.turno);
+                  const t = turnos.find((x) => x.id === c?.turno);
                   return (
                     <ItemAgenda
                       key={"c" + m.id}

@@ -50,7 +50,8 @@ import {
   verificarPlan,
   verificarUniversidad,
 } from "@/store/useCatalogo";
-import type { Carrera, PlanCatalogo, Reclamo, Universidad } from "@/types";
+import type { Carrera, PlanCatalogo, Reclamo, Turno, Universidad } from "@/types";
+import { IDS_TURNO, TURNOS_BASE, turnosDe } from "@/lib/turnos";
 
 const slug = (s: string) =>
   s
@@ -1044,6 +1045,13 @@ function MoverPlan({ plan, onClose }: { plan: PlanCatalogo | null; onClose: () =
   );
 }
 
+/** Horario de cada turno de una universidad (el de siempre si no tiene). */
+const horariosDe = (u: Universidad | null): Record<Turno, { desde: string; hasta: string }> =>
+  Object.fromEntries(turnosDe(u ?? undefined).map((t) => [t.id, { desde: t.desde, hasta: t.hasta }])) as Record<
+    Turno,
+    { desde: string; hasta: string }
+  >;
+
 function EditarUniversidad({
   valor,
   onClose,
@@ -1055,6 +1063,7 @@ function EditarUniversidad({
   const [nombre, setNombre] = useState("");
   const [sigla, setSigla] = useState("");
   const [facultades, setFacultades] = useState("");
+  const [turnos, setTurnos] = useState<Record<Turno, { desde: string; hasta: string }>>(() => horariosDe(null));
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const nueva = valor === "nueva";
@@ -1065,6 +1074,7 @@ function EditarUniversidad({
     setNombre(u?.nombre ?? "");
     setSigla(u?.sigla ?? "");
     setFacultades(u?.facultades.join("\n") ?? "");
+    setTurnos(horariosDe(u));
     setError(null);
   }, [valor]);
 
@@ -1084,6 +1094,12 @@ function EditarUniversidad({
         nombre: n,
         sigla: sigla.trim(),
         facultades: [...new Set(facultades.split("\n").map((f) => f.trim()).filter(Boolean))],
+        // Solo si algún turno no es el de siempre.
+        ...(IDS_TURNO.some(
+          (t) => turnos[t].desde !== TURNOS_BASE[t].desde || turnos[t].hasta !== TURNOS_BASE[t].hasta,
+        )
+          ? { turnos }
+          : {}),
         // Editar no verifica: se conserva quién la aportó y si está revisada.
         ...(nueva
           ? {}
@@ -1140,6 +1156,29 @@ function EditarUniversidad({
               className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />
           </div>
+          <fieldset className="space-y-1.5">
+            <legend className="text-sm font-medium">Horario de los turnos</legend>
+            {IDS_TURNO.map((t) => (
+              <div key={t} className="flex items-center gap-2 text-sm">
+                <span className="w-16 text-muted-foreground">{TURNOS_BASE[t].label}</span>
+                <Input
+                  type="time"
+                  aria-label={`${TURNOS_BASE[t].label}: desde`}
+                  value={turnos[t].desde}
+                  onChange={(e) => setTurnos((v) => ({ ...v, [t]: { ...v[t], desde: e.target.value } }))}
+                  className="w-28"
+                />
+                <span className="text-muted-foreground">a</span>
+                <Input
+                  type="time"
+                  aria-label={`${TURNOS_BASE[t].label}: hasta`}
+                  value={turnos[t].hasta}
+                  onChange={(e) => setTurnos((v) => ({ ...v, [t]: { ...v[t], hasta: e.target.value } }))}
+                  className="w-28"
+                />
+              </div>
+            ))}
+          </fieldset>
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         <DialogFooter>
