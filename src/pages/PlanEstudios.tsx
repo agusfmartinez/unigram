@@ -43,6 +43,7 @@ import { ReemplazarPlanDialog } from "@/components/plan/ReemplazarPlanDialog";
 import { useCatalogo, useFunciones, usePermisoPlan } from "@/store/useCatalogo";
 import { useCuenta } from "@/store/useCuenta";
 import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
+import { EnCursoModal } from "@/components/materia/EnCursoModal";
 import { ReclamoDialog, type ObjetivoReclamo } from "@/components/ReclamoDialog";
 import { slugify } from "@/store/useAppStore";
 
@@ -59,6 +60,9 @@ export function PlanEstudios() {
   const [soloTecnico, setSoloTecnico] = useState(false);
   const [soloCursables, setSoloCursables] = useState(false);
   const [editing, setEditing] = useState<Materia | null>(null);
+  // Cursada (comisión, días, aula, parciales) de una materia en curso: el
+  // mismo modal que en el Dashboard y el Calendario.
+  const [cursadaDe, setCursadaDe] = useState<Materia | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [colapsados, setColapsados] = useState<Set<number>>(new Set());
   const [reemplazando, setReemplazando] = useState(false);
@@ -377,7 +381,7 @@ export function PlanEstudios() {
                   <TableHead className="w-16">Nota</TableHead>
                   <TableHead className="w-28">Fecha</TableHead>
                   <TableHead className="w-44">Correlativas</TableHead>
-                  <TableHead className="w-14 text-right">Editar</TableHead>
+                  <TableHead className="w-px text-right whitespace-nowrap">Editar</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -471,14 +475,27 @@ export function PlanEstudios() {
                         )}
                       </TableCell>
                       <TableCell className="align-top text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => setEditing(m)}
-                          title="Editar materia"
-                        >
-                          <Pencil className="size-3.5" />
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          {m.estado === "en_curso" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setCursadaDe(m)}
+                              title="Comisión, días, aula y fechas de parciales"
+                              className="h-7 px-2 text-xs"
+                            >
+                              <CalendarClock className="size-3.5" /> Ver cursada
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => setEditing(m)}
+                            title="Editar materia"
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -494,6 +511,13 @@ export function PlanEstudios() {
       {total === 0 && (
         <EmptyState icon={Search} title="Sin resultados" text="No hay materias que coincidan con el filtro." />
       )}
+
+      <EnCursoModal
+        materia={cursadaDe}
+        carreraId={carrera.id}
+        cursada={cursadaDe ? carrera.cursadas[cursadaDe.id] : undefined}
+        onClose={() => setCursadaDe(null)}
+      />
 
       <EditMateriaDialog
         materia={editing}
