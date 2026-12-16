@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { colorPromedio, redondearPromedio } from "@/lib/estado";
 import { useAppStore } from "@/store/useAppStore";
+import type { PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
 import type { Cursada, Materia, Turno } from "@/types";
 
 // Modal de una materia en curso: info de cursada (comisión, días, turno, aula,
@@ -132,6 +133,7 @@ export function EnCursoModal({
   cursada,
   onClose,
   seccionInicial = "info",
+  onTerminar,
 }: {
   materia: Materia | null;
   carreraId: string;
@@ -139,6 +141,11 @@ export function EnCursoModal({
   onClose: () => void;
   /** Sección del acordeón abierta al abrir (ej. "examenes" desde un parcial). */
   seccionInicial?: "info" | "examenes";
+  /**
+   * "Terminar materia": guarda la cursada y pasa al editor de la materia, ya
+   * como aprobada con la nota y la fecha que salen de la cursada.
+   */
+  onTerminar?: (materia: Materia, prellenado: PrellenadoMateria) => void;
 }) {
   const updateCursada = useAppStore((s) => s.updateCursada);
   const [comision, setComision] = useState("");
@@ -221,7 +228,46 @@ export function EnCursoModal({
   const toggleDia = (d: string) =>
     setDias((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
 
+  /**
+   * Nota y fecha con que se aprobó, según lo cargado: la del final si la hay;
+   * si no, el promedio de los parciales (el recuperatorio reemplaza a su
+   * parcial) y la fecha del último.
+   */
+  const aprobacion = (): PrellenadoMateria => {
+    const num = (x: string) => {
+      const n = parseFloat(x.replace(",", "."));
+      return Number.isNaN(n) ? null : n;
+    };
+    const aIso = (f: string) => f.split("/").reverse().join("-"); // DD/MM/YYYY → YYYY-MM-DD
+    const ultima = (...fs: string[]) =>
+      fs.filter((f) => f.trim()).sort((a, b) => aIso(a).localeCompare(aIso(b))).at(-1);
+    const notaFinal = num(final);
+    if (notaFinal !== null) return { estado: "aprobado", nota: String(notaFinal), fecha: fechaExamen || undefined };
+    const notas = [num(recuperatorio1) ?? num(parcial1), num(recuperatorio2) ?? num(parcial2)].filter(
+      (n): n is number => n !== null,
+    );
+    return {
+      estado: "aprobado",
+      nota: notas.length ? String(redondearPromedio(notas.reduce((a, b) => a + b, 0) / notas.length)) : undefined,
+      fecha: ultima(fechaParcial1, fechaParcial2, fechaRec1, fechaRec2),
+    };
+  };
+
+  const terminar = () => {
+    if (!materia || !onTerminar) return;
+    guardar();
+    const prellenado = aprobacion();
+    onClose();
+    // Que el modal de cursada termine de cerrarse antes de abrir el editor.
+    setTimeout(() => onTerminar(materia, prellenado), 0);
+  };
+
   const save = () => {
+    guardar();
+    onClose();
+  };
+
+  const guardar = () => {
     if (!materia) return;
     updateCursada(carreraId, materia.id, {
       comision: comision.trim() || undefined,
@@ -241,7 +287,6 @@ export function EnCursoModal({
       fechaRecuperatorio2: fechaRec2.trim() || undefined,
       fechaExamen: fechaExamen.trim() || undefined,
     });
-    onClose();
   };
 
   return (
@@ -380,11 +425,24 @@ export function EnCursoModal({
           </Acordeon>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={save}>Guardar</Button>
+        <DialogFooter className="sm:justify-between">
+          {onTerminar ? (
+            <Button
+              variant="ghost"
+              onClick={terminar}
+              title="Marcarla como aprobada con la nota y la fecha de la cursada"
+            >
+              Terminar materia
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button onClick={save}>Guardar</Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

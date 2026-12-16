@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { Cursada, Materia, Turno } from "@/types";
 import { DIAS, TURNOS, EnCursoModal } from "@/components/materia/EnCursoModal";
+import { EditMateriaDialog, type PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
 import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import {
   Table,
@@ -98,6 +99,8 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
   const carrera = useActiveCarrera();
   const setFocusMateria = useAppStore((s) => s.setFocusMateria);
   const [editCursada, setEditCursada] = useState<Materia | null>(null);
+  // "Terminar materia": editor de la materia, ya como aprobada.
+  const [terminando, setTerminando] = useState<{ materia: Materia; prellenado: PrellenadoMateria } | null>(null);
   const [cuatriOpen, setCuatriOpen] = useState(false);
   const [vista, setVista] = useState<Vista>("carrera");
 
@@ -353,6 +356,16 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
           carreraId={carrera.id}
           cursada={editCursada ? cursadas[editCursada.id] : undefined}
           onClose={() => setEditCursada(null)}
+          onTerminar={(materia, prellenado) => setTerminando({ materia, prellenado })}
+        />
+      )}
+
+      {carrera && (
+        <EditMateriaDialog
+          materia={terminando?.materia ?? null}
+          carreraId={carrera.id}
+          prellenado={terminando?.prellenado}
+          onClose={() => setTerminando(null)}
         />
       )}
 

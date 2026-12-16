@@ -4,23 +4,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { DateInput } from "@/components/ui/date-input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -32,18 +16,19 @@ import {
 import { EmptyState } from "@/components/EmptyState";
 import { StatusBadge, NotaCircle } from "@/components/StatusBadge";
 import { cn } from "@/lib/utils";
-import { estadoMeta, estaAprobada, ESTADOS } from "@/lib/estado";
+import { estaAprobada } from "@/lib/estado";
 import {
   useActiveCarrera,
   useAppStore,
   codigosCompartidos,
 } from "@/store/useAppStore";
-import type { EstadoMateria, Materia, Nota } from "@/types";
+import type { EstadoMateria, Materia } from "@/types";
 import { ReemplazarPlanDialog } from "@/components/plan/ReemplazarPlanDialog";
 import { useCatalogo, useFunciones, usePermisoPlan } from "@/store/useCatalogo";
 import { useCuenta } from "@/store/useCuenta";
 import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
 import { EnCursoModal } from "@/components/materia/EnCursoModal";
+import { EditMateriaDialog, type PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
 import { ReclamoDialog, type ObjetivoReclamo } from "@/components/ReclamoDialog";
 import { slugify } from "@/store/useAppStore";
 
@@ -60,6 +45,7 @@ export function PlanEstudios() {
   const [soloTecnico, setSoloTecnico] = useState(false);
   const [soloCursables, setSoloCursables] = useState(false);
   const [editing, setEditing] = useState<Materia | null>(null);
+  const [prellenado, setPrellenado] = useState<PrellenadoMateria | null>(null);
   // Cursada (comisión, días, aula, parciales) de una materia en curso: el
   // mismo modal que en el Dashboard y el Calendario.
   const [cursadaDe, setCursadaDe] = useState<Materia | null>(null);
@@ -515,154 +501,21 @@ export function PlanEstudios() {
         carreraId={carrera.id}
         cursada={cursadaDe ? carrera.cursadas[cursadaDe.id] : undefined}
         onClose={() => setCursadaDe(null)}
+        onTerminar={(m, p) => {
+          setPrellenado(p);
+          setEditing(m);
+        }}
       />
 
       <EditMateriaDialog
         materia={editing}
         carreraId={carrera.id}
-        tituloDelPlan={tituloDelPlan}
-        onClose={() => setEditing(null)}
+        prellenado={prellenado}
+        onClose={() => {
+          setEditing(null);
+          setPrellenado(null);
+        }}
       />
     </div>
-  );
-}
-
-// ─── Editor de una materia ───────────────────────────────────────────────────
-
-function EditMateriaDialog({
-  materia,
-  carreraId,
-  tituloDelPlan,
-  onClose,
-}: {
-  materia: Materia | null;
-  carreraId: string;
-  /** El plan compartido define el título intermedio: no se marca a mano. */
-  tituloDelPlan: boolean;
-  onClose: () => void;
-}) {
-  const updateMateria = useAppStore((s) => s.updateMateria);
-  const [estado, setEstado] = useState<EstadoMateria>("pendiente");
-  const [notaStr, setNotaStr] = useState("");
-  const [fecha, setFecha] = useState("");
-  const [tituloInt, setTituloInt] = useState(false);
-  const [nombreAnterior, setNombreAnterior] = useState("");
-
-  // Sincroniza el form cuando cambia la materia a editar.
-  const [lastId, setLastId] = useState<string | null>(null);
-  if (materia && materia.id !== lastId) {
-    setLastId(materia.id);
-    setEstado(materia.estado);
-    setNotaStr(materia.nota === null || materia.nota === undefined ? "" : String(materia.nota));
-    setFecha(materia.fecha ?? "");
-    setTituloInt(!!materia.tituloIntermedio);
-    setNombreAnterior(materia.nombreAnterior ?? "");
-  }
-
-  const notaEditable = estado === "aprobado";
-
-  const parseNota = (): Nota => {
-    if (!notaEditable) return null;
-    const t = notaStr.trim().toUpperCase();
-    if (t === "") return null;
-    if (t === "C") return "C";
-    // Algunas universidades ponen notas con decimales (UdeMM: 9.88).
-    const n = Math.round(parseFloat(t.replace(",", ".")) * 100) / 100;
-    return Number.isNaN(n) ? null : Math.min(10, Math.max(1, n));
-  };
-
-  const save = () => {
-    if (!materia) return;
-    updateMateria(carreraId, materia.id, {
-      estado,
-      nota: parseNota(),
-      fecha: fecha.trim() || undefined,
-      tituloIntermedio: tituloInt,
-      nombreAnterior: nombreAnterior.trim() || undefined,
-    });
-    onClose();
-  };
-
-  return (
-    <Dialog open={!!materia} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        className="sm:max-w-md"
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle className="break-words pr-6">{materia?.nombre}</DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label>Nombre anterior</Label>
-            <Input
-              value={nombreAnterior}
-              onChange={(e) => setNombreAnterior(e.target.value)}
-              placeholder=""
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Estado</Label>
-            <Select value={estado} onValueChange={(v) => setEstado(v as EstadoMateria)}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ESTADOS.map((e) => (
-                  <SelectItem key={e} value={e}>
-                    {estadoMeta(e).label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Nota</Label>
-            <Input
-              value={notaEditable ? notaStr : ""}
-              disabled={!notaEditable}
-              onChange={(e) => setNotaStr(e.target.value)}
-              placeholder={notaEditable ? "1–10 o C" : "solo aplica a aprobadas"}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Fecha de aprobación</Label>
-            <DateInput value={fecha} onChange={setFecha} />
-          </div>
-
-          <button
-            type="button"
-            disabled={tituloDelPlan}
-            title={tituloDelPlan ? "Lo define el plan de estudios. Si está mal, usá \"Reportar error\"." : undefined}
-            onClick={() => setTituloInt((v) => !v)}
-            className={
-              "flex w-full disabled:cursor-not-allowed disabled:opacity-70 items-center justify-between rounded-md border px-3 py-2 text-sm transition-colors " +
-              (tituloInt
-                ? "border-chart-purple/40 bg-chart-purple/10 text-chart-purple"
-                : "border-border text-muted-foreground hover:bg-accent")
-            }
-          >
-            <span>Cuenta para el título intermedio</span>
-            <span className="font-mono text-xs">{tituloInt ? "SÍ" : "no"}</span>
-          </button>
-          {tituloDelPlan && (
-            <p className="-mt-2 text-xs text-muted-foreground">
-              Lo define el plan de estudios. Si está mal, usá "Reportar error".
-            </p>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={save}>Guardar</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

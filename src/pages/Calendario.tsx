@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { EnCursoModal, TURNOS } from "@/components/materia/EnCursoModal";
+import { EditMateriaDialog, type PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
 import { cn } from "@/lib/utils";
 import { CalendarioAcademicoCard, useEventosAcademicos } from "@/components/calendario/CalendarioAcademico";
 import { horarioPara } from "@/lib/parsers/parseCalendario";
@@ -65,6 +66,8 @@ export function Calendario() {
   const [ver, setVer] = useState({ y: hoy.getFullYear(), m: hoy.getMonth() }); // m: 0-11
   const [diaSel, setDiaSel] = useState<number | null>(hoy.getDate());
   const [abierta, setAbierta] = useState<Abierta>(null);
+  // "Terminar materia": editor de la materia, ya como aprobada.
+  const [terminando, setTerminando] = useState<{ materia: Materia; prellenado: PrellenadoMateria } | null>(null);
   const { eventos: academicos } = useEventosAcademicos(carrera?.id);
   const paridad = usePreferencias((s) => s.paridadDni);
 
@@ -416,6 +419,14 @@ export function Calendario() {
         cursada={abierta ? cursadas[abierta.materia.id] : undefined}
         seccionInicial={abierta?.seccion}
         onClose={() => setAbierta(null)}
+        onTerminar={(materia, prellenado) => setTerminando({ materia, prellenado })}
+      />
+
+      <EditMateriaDialog
+        materia={terminando?.materia ?? null}
+        carreraId={carrera.id}
+        prellenado={terminando?.prellenado}
+        onClose={() => setTerminando(null)}
       />
     </div>
   );
