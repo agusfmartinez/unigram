@@ -92,7 +92,7 @@ export default function App() {
       case "dashboard":
         return <Dashboard onNavigate={navigate} />;
       case "plan":
-        return <PlanEstudios />;
+        return <PlanEstudios onNavigate={navigate} />;
       case "creditos":
         return funciones.creditos ? <Creditos /> : <Dashboard onNavigate={navigate} />;
       case "historia":

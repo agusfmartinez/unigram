@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, GraduationCap, Pencil, ChevronDown, Download, FileUp, CalendarClock, Flag, Send } from "lucide-react";
+import { Search, GraduationCap, Pencil, ChevronDown, Download, FileUp, CalendarClock, Flag, Send, Network } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ import { slugify } from "@/store/useAppStore";
 
 type Filtro = "todas" | EstadoMateria;
 
-export function PlanEstudios() {
+export function PlanEstudios({ onNavigate }: { onNavigate?: (p: "correlatividades") => void }) {
   const carrera = useActiveCarrera();
   const carreras = useAppStore((s) => s.carreras);
   const carreraActivaId = useAppStore((s) => s.carreraActivaId);
@@ -371,7 +371,7 @@ export function PlanEstudios() {
                   <TableHead className="w-16">Nota</TableHead>
                   <TableHead className="w-28">Fecha</TableHead>
                   <TableHead className="w-44">Correlativas</TableHead>
-                  <TableHead className="w-14 text-right">Editar</TableHead>
+                  <TableHead className="w-20 text-right">Editar</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -489,7 +489,20 @@ export function PlanEstudios() {
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="align-top text-right">
+                      <TableCell className="align-top text-right whitespace-nowrap">
+                        {onNavigate && m.esPrincipal && m.codigo && (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => {
+                              setFocusMateria(m.codigo);
+                              onNavigate("correlatividades");
+                            }}
+                            title="Ver en el mapa de correlativas"
+                          >
+                            <Network className="size-3.5" />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon-sm"

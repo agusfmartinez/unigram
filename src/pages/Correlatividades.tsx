@@ -69,6 +69,7 @@ function wrapLabel(text: string, maxChars = 20, maxLines = 2): string[] {
 
 export function Correlatividades({ onNavigate }: { onNavigate?: (p: "plan") => void }) {
   const setFocusMateria = useAppStore((s) => s.setFocusMateria);
+  const focusMateria = useAppStore((s) => s.focusMateria);
   const carrera = useActiveCarrera();
   const { puedeEditar } = usePermisoCorrelativas();
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
@@ -253,6 +254,16 @@ export function Correlatividades({ onNavigate }: { onNavigate?: (p: "plan") => v
     el.scrollIntoView({ behavior: "smooth", block: "start" });
     el.scrollTo({ left: n.x - el.clientWidth / 2, top: n.y - 80, behavior: "smooth" });
   };
+
+  // Foco pedido desde otra página (Plan de Estudios → "Ver en el mapa").
+  useEffect(() => {
+    if (!focusMateria || !nodeMap[focusMateria]) return;
+    setFocusMateria(null);
+    // Si está filtrada (solo título intermedio / cursables), se muestra todo.
+    setSoloCursables(false);
+    requestAnimationFrame(() => verEnMapa(focusMateria));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusMateria, nodeMap]);
 
   const svgH = Math.max(400, ...nodeList.map((n) => n.y + n.height + 60));
   const svgW = Math.max(900, xPos(anios.length - 1, 1) + NODE_W / 2 + 50);
