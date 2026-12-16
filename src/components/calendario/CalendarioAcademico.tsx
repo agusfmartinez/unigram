@@ -142,17 +142,16 @@ export function CalendarioAcademicoCard({
               </ul>
             )}
             <p className="text-xs text-muted-foreground">
-              Actualizado el {new Date(calendario.actualizadoEn).toLocaleDateString("es-AR")}
-              {calendario.fuente && (
-                <>
-                  {" "}
-                  desde{" "}
-                  <a href={calendario.fuente} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                    la página oficial
-                  </a>
-                </>
-              )}
-              . Ante la duda, vale lo que diga la universidad.
+              Fechas copiadas del{" "}
+              {calendario.fuente ? (
+                <a href={calendario.fuente} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                  calendario oficial de la {sigla}
+                </a>
+              ) : (
+                `calendario oficial de la ${sigla}`
+              )}{" "}
+              el {new Date(calendario.actualizadoEn).toLocaleDateString("es-AR")}. Si alguna no
+              coincide, vale la de la {sigla}: avisanos con "Reportar error".
             </p>
           </>
         )}

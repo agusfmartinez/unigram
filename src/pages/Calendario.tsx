@@ -400,8 +400,8 @@ export function Calendario() {
       <CalendarioAcademicoCard carreraId={carrera.id} onSincronizar={() => abrirSincronizar()} />
 
       <p className="text-xs text-muted-foreground">
-        Las cursadas se muestran en sus días de la semana; parciales y finales, en su fecha. Tocá
-        una materia para ver o editar su cursada.
+        Tocá una materia del calendario para cambiar sus días de cursada, el aula o las fechas de
+        parciales y finales.
       </p>
 
       {Object.keys(eventos).length === 0 && Object.keys(cursadasPorDow).length === 0 && (
