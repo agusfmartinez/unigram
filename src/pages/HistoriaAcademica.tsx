@@ -9,11 +9,12 @@ import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import { cn } from "@/lib/utils";
 import { notaColorVar, estaAprobada, colorPromedio } from "@/lib/estado";
 import { categoriaAcaDe } from "@/lib/creditos";
-import { useActiveCarrera } from "@/store/useAppStore";
+import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import type { EstadoMateria, Nota } from "@/types";
 
 interface Logro {
   id: string;
+  codigo: string;
   nombre: string;
   fecha: string;
   estado: EstadoMateria;
@@ -49,8 +50,14 @@ function Colapsable({ abierto, children }: { abierto: boolean; children: React.R
   );
 }
 
-export function HistoriaAcademica() {
+export function HistoriaAcademica({ onNavigate }: { onNavigate?: (p: "plan") => void }) {
   const carrera = useActiveCarrera();
+  const setFocusMateria = useAppStore((s) => s.setFocusMateria);
+  // Ir al Plan de Estudios y resaltar la materia.
+  const irAPlan = (codigo: string) => {
+    setFocusMateria(codigo);
+    onNavigate?.("plan");
+  };
   // Claves colapsadas: "2025" (año) o "2025|1er cuatrimestre" (cuatrimestre).
   const [colapsados, setColapsados] = useState<Set<string>>(new Set());
   const [vista, setVista] = useState<Vista>("carrera");
@@ -65,7 +72,7 @@ export function HistoriaAcademica() {
   const logros = useMemo<Logro[]>(() => {
     return (carrera?.materias ?? [])
       .filter((m) => m.esPrincipal && (!verTecnico || m.tituloIntermedio) && estaAprobada(m.estado))
-      .map((m) => ({ id: m.id, nombre: m.nombre, fecha: m.fecha ?? "", estado: m.estado, nota: m.nota }));
+      .map((m) => ({ id: m.id, codigo: m.codigo, nombre: m.nombre, fecha: m.fecha ?? "", estado: m.estado, nota: m.nota }));
   }, [carrera, verTecnico]);
 
   // Actividades ACA aprobadas (créditos SACAU): van al timeline con etiqueta.
@@ -77,6 +84,7 @@ export function HistoriaAcademica() {
         const cr = m.creditos ? ` · ${String(m.creditos).replace(".", ",")} cr` : "";
         return {
           id: m.id,
+          codigo: m.codigo,
           nombre: m.nombre.replace(/^ACA:?\s*/i, ""),
           fecha: m.fecha ?? "",
           estado: m.estado,
@@ -241,7 +249,7 @@ export function HistoriaAcademica() {
                                 </button>
                                 <Colapsable abierto={!cerrado}>
                                   <div className="px-3 pt-2">
-                                    <Timeline items={g.data} />
+                                    <Timeline items={g.data} onMateria={onNavigate ? irAPlan : undefined} />
                                   </div>
                                 </Colapsable>
                               </div>
@@ -270,7 +278,7 @@ export function HistoriaAcademica() {
   );
 }
 
-function Timeline({ items }: { items: Logro[] }) {
+function Timeline({ items, onMateria }: { items: Logro[]; onMateria?: (codigo: string) => void }) {
   return (
     <div className="flex flex-col">
       {items.map((l, i) => {
@@ -296,7 +304,18 @@ function Timeline({ items }: { items: Logro[] }) {
                   {acaSinNota ? "✓" : (l.nota ?? "≈")}
                 </span>
                 <div>
-                  <div className="text-sm font-semibold">{l.nombre}</div>
+                  {onMateria && !l.aca ? (
+                    <button
+                      type="button"
+                      onClick={() => onMateria(l.codigo)}
+                      title="Ver en el plan de estudios"
+                      className="text-left text-sm font-semibold underline-offset-2 hover:text-primary hover:underline"
+                    >
+                      {l.nombre}
+                    </button>
+                  ) : (
+                    <div className="text-sm font-semibold">{l.nombre}</div>
+                  )}
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     {l.fecha || "sin fecha"}
                     {l.aca ? (

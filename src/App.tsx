@@ -94,7 +94,7 @@ export default function App() {
       case "creditos":
         return funciones.creditos ? <Creditos /> : <Dashboard onNavigate={navigate} />;
       case "historia":
-        return <HistoriaAcademica />;
+        return <HistoriaAcademica onNavigate={navigate} />;
       case "correlatividades":
         return <Correlatividades />;
       case "calendario":

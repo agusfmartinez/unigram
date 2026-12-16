@@ -15,6 +15,23 @@ export function notaColorVar(nota: Nota | number | null | undefined): string {
  */
 export const redondearPromedio = (n: number): number => Math.round(n);
 
+/** Lo que se puede ir escribiendo en un campo de nota: hasta 10, con 2 decimales. */
+export const notaEnEdicion = (s: string, conC = false): boolean => {
+  const t = s.trim();
+  if (conC && /^c$/i.test(t)) return true;
+  if (!/^\d{0,2}([.,]\d{0,2})?$/.test(t)) return false;
+  const n = parseFloat(t.replace(",", "."));
+  return Number.isNaN(n) || n <= 10;
+};
+
+/** Nota terminada de escribir: vacía, o entre 1 y 10 (o "C" si se acepta). */
+export const notaValida = (s: string, conC = false): boolean => {
+  const t = s.trim();
+  if (t === "" || (conC && /^c$/i.test(t))) return true;
+  const n = parseFloat(t.replace(",", "."));
+  return /^\d{1,2}([.,]\d{1,2})?$/.test(t) && n >= 1 && n <= 10;
+};
+
 /** Color del promedio: menor a 7 en rojo, si no verde. */
 export const colorPromedio = (n: number): string =>
   n < 7 ? "var(--chart-red)" : "var(--aprobado)";

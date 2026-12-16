@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { estadoMeta, ESTADOS } from "@/lib/estado";
+import { estadoMeta, ESTADOS, notaEnEdicion, notaValida } from "@/lib/estado";
 import { useAppStore } from "@/store/useAppStore";
 import { useCatalogo } from "@/store/useCatalogo";
 import type { EstadoMateria, Materia, Nota } from "@/types";
@@ -77,6 +77,7 @@ export function EditMateriaDialog({
   }
 
   const notaEditable = estado === "aprobado";
+  const notaOk = !notaEditable || notaValida(notaStr, true);
 
   const parseNota = (): Nota => {
     if (!notaEditable) return null;
@@ -89,7 +90,7 @@ export function EditMateriaDialog({
   };
 
   const save = () => {
-    if (!materia) return;
+    if (!materia || !notaOk) return;
     updateMateria(carreraId, materia.id, {
       estado,
       nota: parseNota(),
@@ -139,9 +140,11 @@ export function EditMateriaDialog({
             <Input
               value={notaEditable ? notaStr : ""}
               disabled={!notaEditable}
-              onChange={(e) => setNotaStr(e.target.value)}
-              placeholder={notaEditable ? "1–10 o C" : "solo aplica a aprobadas"}
+              aria-invalid={!notaOk}
+              onChange={(e) => notaEnEdicion(e.target.value, true) && setNotaStr(e.target.value)}
+              placeholder={notaEditable ? "1 a 10, o C si no lleva nota" : "solo aplica a aprobadas"}
             />
+            {!notaOk && <p className="text-xs text-destructive">La nota va de 1 a 10.</p>}
           </div>
 
           <div className="space-y-2">
@@ -175,7 +178,9 @@ export function EditMateriaDialog({
           <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button onClick={save}>Guardar</Button>
+          <Button onClick={save} disabled={!notaOk}>
+            Guardar
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

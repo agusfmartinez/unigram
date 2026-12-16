@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { colorPromedio, redondearPromedio } from "@/lib/estado";
+import { colorPromedio, notaEnEdicion, notaValida, redondearPromedio } from "@/lib/estado";
 import { useAppStore } from "@/store/useAppStore";
 import { useTurnos } from "@/store/useCatalogo";
 import type { PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
@@ -111,12 +111,15 @@ function ExamRow({
       <div className="flex gap-2">
         <Input
           className="flex-1"
+          inputMode="decimal"
           value={nota}
-          onChange={(e) => setNota(e.target.value)}
-          placeholder="nota / resultado"
+          aria-invalid={!notaValida(nota)}
+          onChange={(e) => notaEnEdicion(e.target.value) && setNota(e.target.value)}
+          placeholder="nota (1 a 10)"
         />
         <DateInput className="w-40" value={fecha} onChange={setFecha} />
       </div>
+      {!notaValida(nota) && <p className="text-xs text-destructive">La nota va de 1 a 10.</p>}
     </div>
   );
 }
@@ -238,20 +241,26 @@ export function EnCursoModal({
     const aIso = (f: string) => f.split("/").reverse().join("-"); // DD/MM/YYYY → YYYY-MM-DD
     const ultima = (...fs: string[]) =>
       fs.filter((f) => f.trim()).sort((a, b) => aIso(a).localeCompare(aIso(b))).at(-1);
+    // Sin fechas cargadas en la cursada, se aprueba hoy.
+    const hoy = new Date().toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    const fechaCursada = ultima(fechaParcial1, fechaParcial2, fechaRec1, fechaRec2);
     const notaFinal = num(final);
-    if (notaFinal !== null) return { estado: "aprobado", nota: String(notaFinal), fecha: fechaExamen || undefined };
+    if (notaFinal !== null)
+      return { estado: "aprobado", nota: String(notaFinal), fecha: fechaExamen.trim() || fechaCursada || hoy };
     const notas = [num(recuperatorio1) ?? num(parcial1), num(recuperatorio2) ?? num(parcial2)].filter(
       (n): n is number => n !== null,
     );
     return {
       estado: "aprobado",
       nota: notas.length ? String(redondearPromedio(notas.reduce((a, b) => a + b, 0) / notas.length)) : undefined,
-      fecha: ultima(fechaParcial1, fechaParcial2, fechaRec1, fechaRec2),
+      fecha: fechaExamen.trim() || fechaCursada || hoy,
     };
   };
 
+  const notasOk = [parcial1, parcial2, recuperatorio1, recuperatorio2, final].every((n) => notaValida(n));
+
   const terminar = () => {
-    if (!materia || !onTerminar) return;
+    if (!materia || !onTerminar || !notasOk) return;
     guardar();
     const prellenado = aprobacion();
     onClose();
@@ -260,6 +269,7 @@ export function EnCursoModal({
   };
 
   const save = () => {
+    if (!notasOk) return;
     guardar();
     onClose();
   };
@@ -427,6 +437,7 @@ export function EnCursoModal({
             <Button
               variant="ghost"
               onClick={terminar}
+              disabled={!notasOk}
               title="Marcarla como aprobada con la nota y la fecha de la cursada"
             >
               Terminar materia
@@ -438,7 +449,9 @@ export function EnCursoModal({
             <Button variant="outline" onClick={onClose}>
               Cancelar
             </Button>
-            <Button onClick={save}>Guardar</Button>
+            <Button onClick={save} disabled={!notasOk}>
+              Guardar
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>
