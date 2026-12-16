@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect } from "react";
-import { Network, Pencil, Check, ChevronsUpDown, X } from "lucide-react";
+import { Network, Pencil, Check, ChevronsUpDown, X, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -67,7 +67,8 @@ function wrapLabel(text: string, maxChars = 20, maxLines = 2): string[] {
   return lines;
 }
 
-export function Correlatividades() {
+export function Correlatividades({ onNavigate }: { onNavigate?: (p: "plan") => void }) {
+  const setFocusMateria = useAppStore((s) => s.setFocusMateria);
   const carrera = useActiveCarrera();
   const { puedeEditar } = usePermisoCorrelativas();
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
@@ -279,7 +280,20 @@ export function Correlatividades() {
             </>
           )}
         </span>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {selectedNode && onNavigate && (
+            <Button
+              size="sm"
+              variant="outline"
+              title="Ir a la materia en el plan de estudios"
+              onClick={() => {
+                setFocusMateria(selectedNode);
+                onNavigate("plan");
+              }}
+            >
+              <ListChecks className="size-3.5" /> Ver en el plan
+            </Button>
+          )}
           {selectedNode && (
             <CorrelativasEditor
               principales={principales}

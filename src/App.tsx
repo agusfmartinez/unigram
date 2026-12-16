@@ -96,7 +96,7 @@ export default function App() {
       case "historia":
         return <HistoriaAcademica onNavigate={navigate} />;
       case "correlatividades":
-        return <Correlatividades />;
+        return <Correlatividades onNavigate={navigate} />;
       case "calendario":
         return <Calendario />;
       case "oferta":
