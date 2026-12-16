@@ -238,7 +238,7 @@ export function eventosDeSecciones(secciones: SeccionCalendario[]): EventoAcadem
 // ─── Para mostrar ───────────────────────────────────────────────────────────
 
 const sinTildes = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
-const VACIAS = new Set(["de", "del", "la", "las", "los", "y", "e", "en", "dpto", "depto", "departamento"]);
+const VACIAS = new Set(["de", "del", "la", "las", "los", "y", "e", "en", "dpto", "depto", "dto", "departamento"]);
 const palabras = (s: string) =>
   sinTildes(s.toLowerCase())
     .split(/[^a-z]+/)
@@ -246,13 +246,16 @@ const palabras = (s: string) =>
 
 /**
  * ¿El departamento del calendario es el de la facultad del plan? Compara por
- * palabras: "Ingeniería e Investigaciones Tecnológicas" coincide con
- * "Departamento de Ingeniería e Investigaciones Tecnológicas".
+ * palabras, en los dos sentidos: "Ingeniería e Investigaciones Tecnológicas"
+ * coincide con "Departamento de Ingeniería e Investigaciones Tecnológicas" y
+ * con "Dto. Ingeniería".
  */
 export function mismoDepartamento(delCalendario: string, facultad: string): boolean {
   const a = palabras(delCalendario);
-  const b = new Set(palabras(facultad));
-  return a.length > 0 && a.every((w) => b.has(w));
+  const b = palabras(facultad);
+  if (!a.length || !b.length) return false;
+  const contiene = (x: string[], y: string[]) => x.every((w) => y.includes(w));
+  return contiene(a, b) || contiene(b, a);
 }
 
 /**
