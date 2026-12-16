@@ -174,7 +174,7 @@ export function ProximosAcademicos({ carreraId, onVer }: { carreraId: string; on
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
         <CardTitle className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          <Landmark className="size-4" /> Se viene en la {universidad.sigla || universidad.nombre}
+          <Landmark className="size-4" /> Próximos eventos {universidad.sigla || universidad.nombre}
         </CardTitle>
         <Button variant="ghost" size="sm" onClick={onVer}>
           Calendario <ArrowRight className="size-3.5" />
