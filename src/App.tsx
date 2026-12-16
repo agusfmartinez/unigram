@@ -24,6 +24,7 @@ import { useFunciones } from "@/store/useCatalogo";
 import { SincronizarCalendarioDialog } from "@/components/calendario/SincronizarCalendarioDialog";
 import { leerHash } from "@/lib/parsers/parseCalendario";
 import { recibirMarcador } from "@/store/useSincronizarCalendario";
+import { useCuatrimestreAutomatico } from "@/components/calendario/CalendarioAcademico";
 
 export default function App() {
   const hasData = useHasData();
@@ -34,6 +35,7 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [booted, setBooted] = useState(false);
+  useCuatrimestreAutomatico();
 
   // Asistente de bienvenida: se abre cuando no hay datos (primera vez, o después
   // de borrar todo), una vez que se sabe si hay sesión y la nube respondió. Queda

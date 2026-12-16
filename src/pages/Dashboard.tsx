@@ -16,7 +16,8 @@ import { cn } from "@/lib/utils";
 import type { Cursada, Materia, Turno } from "@/types";
 import { DIAS, EnCursoModal } from "@/components/materia/EnCursoModal";
 import type { TurnoInfo } from "@/lib/turnos";
-import { useTurnos } from "@/store/useCatalogo";
+import { useCalendarioDeCarrera, useTurnos } from "@/store/useCatalogo";
+import { cuatrimestresDelCalendario } from "@/lib/calendarioAcademico";
 import { EditMateriaDialog, type PrellenadoMateria } from "@/components/materia/EditMateriaDialog";
 import { VistaToggle, type Vista } from "@/components/VistaToggle";
 import {
@@ -478,7 +479,7 @@ function ProximosEventos({
     if (!c) continue;
 
     // Cursada de hoy (dentro del cuatrimestre).
-    if (c.dias?.includes(DIAS_SEMANA[hoy.getDay()]) && dentroCuatri(hoy)) {
+    if (!c.regularizada && c.dias?.includes(DIAS_SEMANA[hoy.getDay()]) && dentroCuatri(hoy)) {
       eventos.push({ dias: 0, fecha: ddmm(hoy), texto: `Hoy cursás ${m.nombre}`, tipo: "cursada" });
     }
 
@@ -581,12 +582,16 @@ function SemanaCursada({
   cursadas: Record<string, Cursada>;
   onAbrir: (m: Materia) => void;
 }) {
+  // Regularizadas: ya no se cursan, solo falta el final.
+  const finalPendiente = materias.filter((m) => cursadas[m.id]?.regularizada);
   const conHorario = materias
     .map((m) => ({ m, c: cursadas[m.id] }))
     .filter((x): x is { m: Materia; c: Cursada & { turno: Turno; dias: string[] } } =>
-      Boolean(x.c?.turno && x.c.dias && x.c.dias.length > 0),
+      Boolean(!x.c?.regularizada && x.c?.turno && x.c.dias && x.c.dias.length > 0),
     );
-  const sinHorario = materias.filter((m) => !conHorario.some((x) => x.m.id === m.id));
+  const sinHorario = materias.filter(
+    (m) => !cursadas[m.id]?.regularizada && !conHorario.some((x) => x.m.id === m.id),
+  );
   const hoy = DIAS_SEMANA[new Date().getDay()];
 
   const clasesDe = (dia: string) =>
@@ -675,6 +680,28 @@ function SemanaCursada({
         </div>
       )}
 
+      {finalPendiente.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">Cursada terminada, falta el final:</p>
+          <div className="flex flex-wrap gap-2">
+            {finalPendiente.map((m) => {
+              const f = cursadas[m.id]?.fechaExamen;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onAbrir(m)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs transition-colors hover:border-warning"
+                >
+                  {m.nombre}
+                  <span className="text-muted-foreground">{f ? `· final ${f.slice(0, 5)}` : "· sin fecha de final"}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {sinHorario.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
@@ -712,6 +739,12 @@ function CuatrimestreModal({
   const updateCuatrimestre = useAppStore((s) => s.updateCuatrimestre);
   const [inicio, setInicio] = useState(carrera.cuatrimestreInicio ?? "");
   const [fin, setFin] = useState(carrera.cuatrimestreFin ?? "");
+  // Del calendario académico de la universidad (si está sincronizado).
+  const { universidad, calendario } = useCalendarioDeCarrera(carrera.id);
+  const delCalendario = useMemo(
+    () => cuatrimestresDelCalendario(calendario?.eventos ?? []).slice(0, 3),
+    [calendario],
+  );
 
   const save = () => {
     updateCuatrimestre(carrera.id, inicio.trim(), fin.trim());
@@ -736,6 +769,35 @@ function CuatrimestreModal({
           <p className="text-xs text-muted-foreground">
             El calendario muestra las cursadas solo entre estas fechas.
           </p>
+          {delCalendario.length > 0 && (
+            <div className="space-y-2">
+              <Label>Del calendario {universidad?.sigla ? `de la ${universidad.sigla}` : "académico"}</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {delCalendario.map((q) => {
+                  const on = q.inicio === inicio && q.fin === fin;
+                  return (
+                    <button
+                      key={q.nombre}
+                      type="button"
+                      onClick={() => {
+                        setInicio(q.inicio);
+                        setFin(q.fin);
+                      }}
+                      className={cn(
+                        "rounded-md border px-2 py-1 text-left text-xs transition-colors",
+                        on ? "border-primary bg-primary/10 text-primary" : "hover:bg-accent",
+                      )}
+                    >
+                      <span className="font-medium">{q.nombre}</span>
+                      <span className="block text-muted-foreground">
+                        {q.inicio.slice(0, 5)} al {q.fin.slice(0, 5)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

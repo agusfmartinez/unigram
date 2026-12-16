@@ -168,6 +168,7 @@ export function EnCursoModal({
   const [showRec1, setShowRec1] = useState(false);
   const [showRec2, setShowRec2] = useState(false);
   const [showFinal, setShowFinal] = useState(false);
+  const [regularizada, setRegularizada] = useState(false);
   // Acordeón: solo una sección abierta a la vez.
   const [seccion, setSeccion] = useState<"info" | "examenes">("info");
   const [lastId, setLastId] = useState<string | null>(null);
@@ -197,7 +198,8 @@ export function EnCursoModal({
     setFechaExamen(cursada?.fechaExamen ?? "");
     setShowRec1(!!cursada?.recuperatorio1 || !!cursada?.fechaRecuperatorio1);
     setShowRec2(!!cursada?.recuperatorio2 || !!cursada?.fechaRecuperatorio2);
-    setShowFinal(!!cursada?.final || !!cursada?.fechaExamen);
+    setShowFinal(!!cursada?.final || !!cursada?.fechaExamen || !!cursada?.regularizada);
+    setRegularizada(!!cursada?.regularizada);
   }
 
   const quitarRec1 = () => {
@@ -293,6 +295,7 @@ export function EnCursoModal({
       fechaRecuperatorio1: fechaRec1.trim() || undefined,
       fechaRecuperatorio2: fechaRec2.trim() || undefined,
       fechaExamen: fechaExamen.trim() || undefined,
+      regularizada: regularizada || undefined,
     });
   };
 
@@ -304,6 +307,30 @@ export function EnCursoModal({
         </DialogHeader>
 
         <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              setRegularizada((v) => !v);
+              if (!regularizada) {
+                setShowFinal(true);
+                setSeccion("examenes");
+              }
+            }}
+            aria-pressed={regularizada}
+            className={cn(
+              "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
+              regularizada ? "border-warning/50 bg-warning/10" : "hover:bg-accent",
+            )}
+          >
+            <span>
+              <span className="font-medium">Ya terminé de cursar, me falta el final</span>
+              <span className="block text-xs text-muted-foreground">
+                Deja de ocupar días en la semana; el final sigue en el calendario.
+              </span>
+            </span>
+            <span className="font-mono text-xs">{regularizada ? "SÍ" : "no"}</span>
+          </button>
+
           {/* Acordeón 1: info de la materia */}
           <Acordeon
             titulo="Información de la materia"

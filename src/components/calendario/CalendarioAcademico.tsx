@@ -1,10 +1,18 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Flag, Landmark, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ReclamoDialog, type ObjetivoReclamo } from "@/components/ReclamoDialog";
 import { cn } from "@/lib/utils";
-import { cuandoEs, fechaEvento, hoyIso, paginaCalendario, proximos } from "@/lib/calendarioAcademico";
+import {
+  cuandoEs,
+  cuatrimestresDelCalendario,
+  fechaEvento,
+  hoyIso,
+  paginaCalendario,
+  proximos,
+} from "@/lib/calendarioAcademico";
+import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { eventosPara, horarioPara } from "@/lib/parsers/parseCalendario";
 import { useCalendarioDeCarrera } from "@/store/useCatalogo";
 import { useCuenta } from "@/store/useCuenta";
@@ -189,4 +197,24 @@ export function ProximosAcademicos({ carreraId, onVer }: { carreraId: string; on
       </CardContent>
     </Card>
   );
+}
+
+/**
+ * Fechas del cuatrimestre sin cargarlas a mano: si la carrera no tiene o el
+ * cuatrimestre guardado ya terminó, toma el que sigue del calendario académico
+ * de su universidad. Las fechas puestas a mano se respetan mientras duren.
+ */
+export function useCuatrimestreAutomatico() {
+  const carrera = useActiveCarrera();
+  const updateCuatrimestre = useAppStore((s) => s.updateCuatrimestre);
+  const { calendario } = useCalendarioDeCarrera(carrera?.id);
+  const listo = useCuenta((s) => s.listo && s.estado !== "cargando");
+  useEffect(() => {
+    if (!carrera || !calendario || !listo) return;
+    const fin = carrera.cuatrimestreFin?.split("/").reverse().join("-");
+    if (carrera.cuatrimestreInicio && fin && fin >= hoyIso()) return;
+    const q = cuatrimestresDelCalendario(calendario.eventos)[0];
+    if (!q || (q.inicio === carrera.cuatrimestreInicio && q.fin === carrera.cuatrimestreFin)) return;
+    updateCuatrimestre(carrera.id, q.inicio, q.fin);
+  }, [carrera, calendario, listo, updateCuatrimestre]);
 }

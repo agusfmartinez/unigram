@@ -128,7 +128,8 @@ export function Calendario() {
     const map: Record<number, Materia[]> = {};
     for (const mat of materias) {
       const c = cursadas[mat.id];
-      if (mat.estado !== "en_curso" || !c?.dias) continue;
+      // Regularizada: solo le queda el final, ya no ocupa días de cursada.
+      if (mat.estado !== "en_curso" || !c?.dias || c.regularizada) continue;
       for (const d of c.dias) {
         const idx = DIA_IDX[d];
         if (idx === undefined) continue;

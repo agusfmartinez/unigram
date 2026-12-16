@@ -69,3 +69,40 @@ export const NOMBRE_TIPO: Record<TipoEventoAcademico, string> = {
   ingreso: "Ingreso",
   tramite: "Trámite",
 };
+
+export interface CuatrimestreCalendario {
+  nombre: string; // "Primer Cuatrimestre 2027"
+  inicio: string; // DD/MM/YYYY
+  fin: string; // DD/MM/YYYY
+}
+
+const aDdmm = (iso: string) => iso.split("-").reverse().join("/");
+
+/**
+ * Cuatrimestres del calendario académico con su inicio y fin de clases, los
+ * que todavía no terminaron (el que está en curso primero). Sirve para
+ * completar las fechas del cuatrimestre sin cargarlas a mano.
+ */
+export function cuatrimestresDelCalendario(
+  eventos: EventoAcademico[],
+  hoy = hoyIso(),
+): CuatrimestreCalendario[] {
+  const porSeccion = new Map<string, { inicio?: string; fin?: string }>();
+  for (const e of eventos) {
+    if (e.tipo !== "clases" || !/cuatrimestre/i.test(e.seccion) || /ingresantes/i.test(e.titulo)) continue;
+    if (e.departamentos.includes("Escuelas")) continue;
+    const s = porSeccion.get(e.seccion) ?? {};
+    if (/^inicio/i.test(e.titulo)) s.inicio = s.inicio && s.inicio < e.desde ? s.inicio : e.desde;
+    else if (/^finaliz/i.test(e.titulo)) s.fin = s.fin && s.fin > e.hasta ? s.fin : e.hasta;
+    porSeccion.set(e.seccion, s);
+  }
+  return [...porSeccion.entries()]
+    .filter((x): x is [string, { inicio: string; fin: string }] => !!x[1].inicio && !!x[1].fin)
+    .filter(([, s]) => s.fin >= hoy)
+    .sort((a, b) => a[1].inicio.localeCompare(b[1].inicio))
+    .map(([seccion, s]) => ({
+      nombre: seccion.replace(/\s*[-–]\s*curso de verano.*$/i, " (verano)"),
+      inicio: aDdmm(s.inicio),
+      fin: aDdmm(s.fin),
+    }));
+}

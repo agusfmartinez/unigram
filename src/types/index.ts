@@ -53,6 +53,11 @@ export interface Cursada {
   fechaRecuperatorio1?: string;
   fechaRecuperatorio2?: string;
   fechaExamen?: string; // fecha del examen final (DD/MM/YYYY)
+  /**
+   * Cursada terminada, solo falta el final: la materia sigue en curso (para
+   * agendar el final) pero ya no ocupa días de la semana.
+   */
+  regularizada?: boolean;
 }
 
 /** Entrada del historial académico (SIU la exporta sin distinción de carrera). */
