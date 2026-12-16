@@ -165,14 +165,14 @@ export function Calendario() {
   const cursadasDelDia = (d: number) =>
     dentroDelCuatri(ver.y, ver.m, d) ? (cursadasPorDow[new Date(ver.y, ver.m, d).getDay()] ?? []) : [];
 
-  // Límites de navegación: si hay cuatrimestre configurado, se acota a esos
-  // meses; si no, hoy ± 6 meses. Evita vagar por meses vacíos.
+  // Límites de navegación: hoy ± 6 meses, ampliado hasta el cuatrimestre
+  // configurado si cae más lejos. Evita vagar por meses vacíos.
   const monthIdx = (y: number, m: number) => y * 12 + m;
   const fi = parseFecha(carrera.cuatrimestreInicio);
   const ff = parseFecha(carrera.cuatrimestreFin);
   const baseIdx = monthIdx(hoy.getFullYear(), hoy.getMonth());
-  const minIdx = fi ? monthIdx(fi.y, fi.m - 1) : baseIdx - 6;
-  const maxIdx = ff ? monthIdx(ff.y, ff.m - 1) : baseIdx + 6;
+  const minIdx = Math.min(baseIdx - 6, fi ? monthIdx(fi.y, fi.m - 1) : baseIdx);
+  const maxIdx = Math.max(baseIdx + 6, ff ? monthIdx(ff.y, ff.m - 1) : baseIdx);
   const verIdx = monthIdx(ver.y, ver.m);
   const puedeAtras = verIdx > minIdx;
   const puedeAdelante = verIdx < maxIdx;

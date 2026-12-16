@@ -213,7 +213,8 @@ export function useCuatrimestreAutomatico() {
     if (!carrera || !calendario || !listo) return;
     const fin = carrera.cuatrimestreFin?.split("/").reverse().join("-");
     if (carrera.cuatrimestreInicio && fin && fin >= hoyIso()) return;
-    const q = cuatrimestresDelCalendario(calendario.eventos)[0];
+    // El curso de verano es optativo: solo se elige a mano.
+    const q = cuatrimestresDelCalendario(calendario.eventos).find((x) => !/verano/i.test(x.nombre));
     if (!q || (q.inicio === carrera.cuatrimestreInicio && q.fin === carrera.cuatrimestreFin)) return;
     updateCuatrimestre(carrera.id, q.inicio, q.fin);
   }, [carrera, calendario, listo, updateCuatrimestre]);

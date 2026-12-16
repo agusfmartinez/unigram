@@ -509,10 +509,11 @@ export function Oferta({ onNavigate }: { onNavigate?: (p: "plan" | "dashboard") 
       <Dialog open={inscribiendo} onOpenChange={setInscribiendo}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>¿Te inscribiste a este plan?</DialogTitle>
+            <DialogTitle>Anotar este plan como tu cuatrimestre</DialogTitle>
             <DialogDescription>
-              Estas materias pasan a en curso, con la comisión, el docente, los días y el turno de la
-              oferta. Después podés agregar el aula o el link desde el Dashboard.
+              Para cuando ya te inscribiste: estas materias pasan a en curso, con la comisión, el
+              docente, los días y el turno de la oferta. Después podés agregar el aula o el link desde
+              el Dashboard.
             </DialogDescription>
           </DialogHeader>
           <ul className="space-y-1.5 text-sm">
@@ -541,7 +542,7 @@ export function Oferta({ onNavigate }: { onNavigate?: (p: "plan" | "dashboard") 
             <Button variant="outline" onClick={() => setInscribiendo(false)}>
               Cancelar
             </Button>
-            <Button onClick={inscribirme}>Pasar a en curso</Button>
+            <Button onClick={inscribirme}>Anotar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -665,7 +666,7 @@ export function Oferta({ onNavigate }: { onNavigate?: (p: "plan" | "dashboard") 
             </div>
             {elegidas.length > 0 && (
               <Button size="sm" className="w-full sm:w-auto" onClick={() => setInscribiendo(true)}>
-                <CalendarCheck className="size-3.5" /> Me inscribí a este plan
+                <CalendarCheck className="size-3.5" /> Anotar cuatrimestre
               </Button>
             )}
           </CardHeader>
