@@ -381,7 +381,7 @@ export function PlanEstudios() {
                   <TableHead className="w-16">Nota</TableHead>
                   <TableHead className="w-28">Fecha</TableHead>
                   <TableHead className="w-44">Correlativas</TableHead>
-                  <TableHead className="w-px text-right whitespace-nowrap">Editar</TableHead>
+                  <TableHead className="w-14 text-right">Editar</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -415,6 +415,17 @@ export function PlanEstudios() {
                             >
                               compartida
                             </Badge>
+                          )}
+                          {m.estado === "en_curso" && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setCursadaDe(m)}
+                              title="Comisión, días, aula y fechas de parciales"
+                              className="h-6 shrink-0 px-2 text-[11px] font-normal"
+                            >
+                              <CalendarClock className="size-3" /> Ver cursada
+                            </Button>
                           )}
                         </div>
                       </TableCell>
@@ -475,27 +486,14 @@ export function PlanEstudios() {
                         )}
                       </TableCell>
                       <TableCell className="align-top text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          {m.estado === "en_curso" && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setCursadaDe(m)}
-                              title="Comisión, días, aula y fechas de parciales"
-                              className="h-7 px-2 text-xs"
-                            >
-                              <CalendarClock className="size-3.5" /> Ver cursada
-                            </Button>
-                          )}
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => setEditing(m)}
-                            title="Editar materia"
-                          >
-                            <Pencil className="size-3.5" />
-                          </Button>
-                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => setEditing(m)}
+                          title="Editar materia"
+                        >
+                          <Pencil className="size-3.5" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   );
