@@ -144,7 +144,9 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendari
       return { anio: a, total: m.length, aprobadas: m.filter((x) => estaAprobada(x.estado)).length };
     });
 
-    const notasDist = [10, 9, 8, 7, 6].map((n) => ({
+    // De 10 a 6 siempre; más abajo, solo hasta la nota más baja que haya.
+    const minima = Math.max(1, Math.floor(Math.min(6, ...notas)));
+    const notasDist = Array.from({ length: 10 - minima + 1 }, (_, i) => 10 - i).map((n) => ({
       nota: n,
       count: notas.filter((x) => Math.floor(x) === n).length,
     }));
