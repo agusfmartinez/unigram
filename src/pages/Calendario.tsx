@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -7,14 +7,22 @@ import {
   MapPin,
   FileText,
   BookOpen,
+  Landmark,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { EnCursoModal, TURNOS } from "@/components/materia/EnCursoModal";
 import { cn } from "@/lib/utils";
+import { CalendarioAcademicoCard, useEventosAcademicos } from "@/components/calendario/CalendarioAcademico";
+import {
+  SincronizarCalendarioDialog,
+  type DatosMarcador,
+} from "@/components/calendario/SincronizarCalendarioDialog";
+import { horarioPara, leerHash } from "@/lib/parsers/parseCalendario";
 import { useActiveCarrera } from "@/store/useAppStore";
-import type { Materia } from "@/types";
+import { usePreferencias } from "@/store/usePreferencias";
+import type { EventoAcademico, Materia } from "@/types";
 
 const MESES = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -60,6 +68,19 @@ export function Calendario() {
   const [ver, setVer] = useState({ y: hoy.getFullYear(), m: hoy.getMonth() }); // m: 0-11
   const [diaSel, setDiaSel] = useState<number | null>(hoy.getDate());
   const [abierta, setAbierta] = useState<Abierta>(null);
+  const [sincronizar, setSincronizar] = useState(false);
+  const [delMarcador, setDelMarcador] = useState<DatosMarcador | null>(null);
+  const { eventos: academicos } = useEventosAcademicos(carrera?.id);
+  const paridad = usePreferencias((s) => s.paridadDni);
+
+  // Vuelta del marcador "Unigram: calendario": las secciones vienen en el hash.
+  useEffect(() => {
+    const d = leerHash(window.location.hash);
+    if (!d) return;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    setDelMarcador(d);
+    setSincronizar(true);
+  }, []);
 
   const materias = carrera?.materias ?? [];
   const cursadas = carrera?.cursadas ?? {};
@@ -94,6 +115,22 @@ export function Calendario() {
     }
     return map;
   }, [materias, cursadas, ver]);
+
+  // Fechas del calendario de la universidad en el mes visible (las de varios
+  // días, en cada uno).
+  const academicosDelMes = useMemo(() => {
+    const map: Record<number, EventoAcademico[]> = {};
+    const pre = `${ver.y}-${String(ver.m + 1).padStart(2, "0")}-`;
+    const dias = new Date(ver.y, ver.m + 1, 0).getDate();
+    for (const e of academicos) {
+      if (e.hasta < pre + "01" || e.desde > pre + "31") continue;
+      for (let d = 1; d <= dias; d++) {
+        const f = pre + String(d).padStart(2, "0");
+        if (f >= e.desde && f <= e.hasta) (map[d] ??= []).push(e);
+      }
+    }
+    return map;
+  }, [academicos, ver]);
 
   // Cursadas en curso agrupadas por índice de día de semana (0=Dom..6=Sáb).
   const cursadasPorDow = useMemo(() => {
@@ -165,6 +202,7 @@ export function Calendario() {
   const abrirExamen = (materia: Materia) => setAbierta({ materia, seccion: "examenes" });
 
   const selExamenes = diaSel ? (eventos[diaSel] ?? []) : [];
+  const selAcademicos = diaSel ? (academicosDelMes[diaSel] ?? []) : [];
   const selCursadas = diaSel ? cursadasDelDia(diaSel) : [];
 
   return (
@@ -206,6 +244,11 @@ export function Calendario() {
         <div className="flex items-center gap-2">
           <div className="size-2.5 rounded-full" style={{ background: "var(--en-curso)" }} /> Cursada
         </div>
+        {academicos.length > 0 && (
+          <div className="flex items-center gap-2">
+            <div className="size-2.5 rounded-full bg-primary" /> Universidad
+          </div>
+        )}
       </div>
 
       <Card className="py-3 sm:py-4">
@@ -223,6 +266,7 @@ export function Calendario() {
               if (d === null) return <div key={i} className="min-h-14 sm:min-h-24" />;
               const evs = eventos[d] ?? [];
               const curs = cursadasDelDia(d);
+              const acas = academicosDelMes[d] ?? [];
               const seleccionado = diaSel === d;
               return (
                 <div
@@ -256,8 +300,9 @@ export function Calendario() {
                   </span>
 
                   {/* Mobile: puntos */}
-                  {(evs.length > 0 || curs.length > 0) && (
+                  {(evs.length > 0 || curs.length > 0 || acas.length > 0) && (
                     <div className="flex flex-wrap justify-center gap-0.5 sm:hidden">
+                      {acas.length > 0 && <span className="size-1.5 rounded-full bg-primary" />}
                       {evs.map((_, k) => (
                         <span key={"e" + k} className="size-1.5 rounded-full bg-warning" />
                       ))}
@@ -269,6 +314,15 @@ export function Calendario() {
 
                   {/* Desktop: chips clickeables */}
                   <div className="hidden flex-col gap-1 sm:flex">
+                    {acas.map((a, k) => (
+                      <div
+                        key={"a" + k}
+                        title={`${a.titulo}${horarioPara(a, paridad) ? ` · ${horarioPara(a, paridad)}` : ""}`}
+                        className="w-full truncate rounded-md bg-primary/10 px-1.5 py-1 text-[11px] leading-tight text-primary"
+                      >
+                        {a.titulo}
+                      </div>
+                    ))}
                     {evs.map((ev, k) => (
                       <button
                         key={"e" + ev.mat.id + k}
@@ -314,10 +368,18 @@ export function Calendario() {
             <div className="text-sm font-semibold">
               {DIAS_LARGOS[new Date(ver.y, ver.m, diaSel).getDay()]} {diaSel} de {MESES[ver.m]}
             </div>
-            {selExamenes.length === 0 && selCursadas.length === 0 ? (
+            {selExamenes.length === 0 && selCursadas.length === 0 && selAcademicos.length === 0 ? (
               <p className="text-sm text-muted-foreground">Nada agendado para este día.</p>
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
+                {selAcademicos.map((a, k) => (
+                  <ItemAgenda
+                    key={"a" + k}
+                    tipo="universidad"
+                    titulo={a.titulo}
+                    detalle={horarioPara(a, paridad) ?? a.seccion}
+                  />
+                ))}
                 {selExamenes.map((ev, k) => (
                   <ItemAgenda
                     key={"e" + ev.mat.id + k}
@@ -349,6 +411,8 @@ export function Calendario() {
         </Card>
       )}
 
+      <CalendarioAcademicoCard carreraId={carrera.id} onSincronizar={() => setSincronizar(true)} />
+
       <p className="text-xs text-muted-foreground">
         Las cursadas se muestran en sus días de la semana; parciales y finales, en su fecha. Tocá
         una materia para ver o editar su cursada.
@@ -359,6 +423,16 @@ export function Calendario() {
           <CalendarDays className="size-4" /> Todavía no hay exámenes ni cursadas cargadas.
         </div>
       )}
+
+      <SincronizarCalendarioDialog
+        open={sincronizar}
+        carreraId={carrera.id}
+        inicial={delMarcador}
+        onClose={() => {
+          setSincronizar(false);
+          setDelMarcador(null);
+        }}
+      />
 
       <EnCursoModal
         materia={abierta?.materia ?? null}
@@ -378,23 +452,32 @@ function ItemAgenda({
   aula,
   onClick,
 }: {
-  tipo: "examen" | "cursada";
+  tipo: "examen" | "cursada" | "universidad";
   titulo: string;
   detalle: string;
   aula?: string;
-  onClick: () => void;
+  /** Sin onClick (fechas de la universidad), no es clickeable. */
+  onClick?: () => void;
 }) {
-  const Icon = tipo === "examen" ? FileText : BookOpen;
+  const Icon = tipo === "examen" ? FileText : tipo === "universidad" ? Landmark : BookOpen;
+  const Tag = onClick ? "button" : "div";
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex items-start gap-3 rounded-lg bg-muted/40 p-3 text-left ring-1 ring-border transition hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    <Tag
+      {...(onClick ? { type: "button" as const, onClick } : {})}
+      className={cn(
+        "flex items-start gap-3 rounded-lg bg-muted/40 p-3 text-left ring-1 ring-border",
+        onClick &&
+          "transition hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+      )}
     >
       <span
         className={cn(
           "flex size-8 shrink-0 items-center justify-center rounded-lg",
-          tipo === "examen" ? "bg-warning/15 text-warning" : "bg-en-curso/15 text-en-curso",
+          tipo === "examen"
+            ? "bg-warning/15 text-warning"
+            : tipo === "universidad"
+              ? "bg-primary/10 text-primary"
+              : "bg-en-curso/15 text-en-curso",
         )}
       >
         <Icon className="size-4" />
@@ -410,6 +493,6 @@ function ItemAgenda({
           )}
         </span>
       </span>
-    </button>
+    </Tag>
   );
 }

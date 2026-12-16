@@ -192,8 +192,8 @@ export interface OfertaCatalogo {
  */
 export interface Reclamo {
   id: string;
-  tipo: "oferta" | "plan";
-  /** Id del doc reclamado (`ofertas/{id}` o `planes/{id}`). */
+  tipo: "oferta" | "plan" | "calendario";
+  /** Id del doc reclamado (`ofertas/{id}`, `planes/{id}` o `calendarios/{id}`). */
   objetivoId: string;
   planId: string;
   /** Qué se reclama, legible: "Lic. en X · 1er cuatrimestre 2026". */
@@ -203,6 +203,53 @@ export interface Reclamo {
   propuesta?: { tituloIntermedio: string[] };
   creadoPor: string;
   creadoEn: string; // ISO
+}
+
+export type TipoEventoAcademico =
+  | "inscripcion"
+  | "verificacion"
+  | "clases"
+  | "examenes"
+  | "ingreso"
+  | "tramite";
+
+/** Horario de un evento según la paridad del DNI ("todos" = cualquier DNI). */
+export interface TurnoDni {
+  dni: "par" | "impar" | "todos";
+  horario: string; // "8 a 11 h"
+}
+
+/** Una fila del calendario académico de la universidad. */
+export interface EventoAcademico {
+  titulo: string; // "Inscripción a materias"
+  /** Sección del calendario de donde sale: "Segundo Cuatrimestre 2026". */
+  seccion: string;
+  tipo: TipoEventoAcademico;
+  desde: string; // YYYY-MM-DD
+  hasta: string; // YYYY-MM-DD (igual a `desde` si es un solo día)
+  /** Departamentos a los que aplica, como los escribe la universidad. Vacío = todos. */
+  departamentos: string[];
+  /** Horario general ("10 a 18 h"), si no va por DNI. */
+  horario?: string;
+  turnos?: TurnoDni[];
+}
+
+/**
+ * Calendario académico de una universidad (Firestore `calendarios/{universidadId}`).
+ * Lo sincroniza cualquier alumno con una carrera de esa universidad desde la
+ * página oficial; lo leen todos. Sin datos personales.
+ */
+export interface CalendarioCatalogo {
+  id: string; // = universidadId
+  universidadId: string;
+  /** Plan de quien lo sincronizó: las reglas comprueban que sea de esa universidad. */
+  planId: string;
+  eventos: EventoAcademico[];
+  /** Página de donde se leyó. */
+  fuente: string;
+  actualizadoEn: string; // ISO
+  creadoPor: string;
+  verificado: boolean;
 }
 
 /** Un armado posible de la inscripción: comisión elegida por código de materia. */

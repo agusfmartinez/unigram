@@ -17,6 +17,11 @@ rules_version = '2';
 // sesión: se crean con creadoPor = su uid y verificado = false. Nadie pisa lo
 // ajeno: quien lo creó puede corregirlo (sin verificarlo él mismo) y el admin
 // puede todo. Borrar, solo el admin.
+//   calendarios/{uniId} → calendario académico de una universidad, leído de
+//                   su página oficial. Lo sincroniza (crea o reemplaza)
+//                   cualquier alumno con una carrera de esa universidad: así
+//                   no depende de que lo suban el autor ni el admin. Si
+//                   alguien carga algo mal, se reclama y el admin lo borra.
 //   reclamos/{id} → un usuario avisa que un plan u horarios ajenos tienen
 //                   errores. Lo crea cualquiera con sesión; solo el admin lo
 //                   lee y lo borra (al resolverlo).
@@ -68,6 +73,12 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    match /calendarios/{id} {
+      allow read: if true;
+      allow create, update: if esAdmin() || calendarioDeSuUniversidad(id);
+      allow delete: if esAdmin();
+    }
+
     match /reclamos/{id} {
       allow read, delete: if esAdmin();
       allow update: if false;
@@ -75,7 +86,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(
              ['tipo', 'objetivoId', 'planId', 'titulo', 'motivo', 'propuesta', 'creadoPor', 'creadoEn'])
         && request.resource.data.creadoPor == request.auth.uid
-        && request.resource.data.tipo in ['oferta', 'plan']
+        && request.resource.data.tipo in ['oferta', 'plan', 'calendario']
         && request.resource.data.motivo is string
         && request.resource.data.motivo.size() > 0
         && request.resource.data.motivo.size() <= 1000
@@ -116,6 +127,25 @@ service cloud.firestore {
         && o.comisiones is list
         && o.comisiones.size() <= 1000
         && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)/carreras/$(o.planId));
+    }
+
+    // El doc es de la universidad que dice su id, y quien lo sube tiene en su
+    // cuenta una carrera de un plan de esa universidad.
+    function calendarioDeSuUniversidad(id) {
+      let c = request.resource.data;
+      return request.auth != null
+        && c.keys().hasOnly(['id', 'universidadId', 'planId', 'eventos', 'fuente',
+                             'actualizadoEn', 'creadoPor', 'verificado'])
+        && c.creadoPor == request.auth.uid
+        && c.verificado == false
+        && c.universidadId == id
+        && c.planId is string
+        && c.eventos is list
+        && c.eventos.size() <= 500
+        && c.fuente is string
+        && c.fuente.size() <= 500
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)/carreras/$(c.planId))
+        && get(/databases/$(database)/documents/planes/$(c.planId)).data.get('universidadId', '') == id;
     }
 
     function esAdmin() {

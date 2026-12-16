@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/EmptyState";
+import { ProximosAcademicos } from "@/components/calendario/CalendarioAcademico";
 import { notaColorVar, estaAprobada, colorPromedio } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { GraduationCap } from "lucide-react";
@@ -93,7 +94,7 @@ function AvanceCard({ titulo, pct, gradient }: { titulo: string; pct: number; gr
   );
 }
 
-export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) {
+export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan" | "calendario") => void }) {
   const carrera = useActiveCarrera();
   const setFocusMateria = useAppStore((s) => s.setFocusMateria);
   const [editCursada, setEditCursada] = useState<Materia | null>(null);
@@ -235,6 +236,8 @@ export function Dashboard({ onNavigate }: { onNavigate?: (p: "plan") => void }) 
           />
         </div>
       </div>
+
+      <ProximosAcademicos carreraId={carrera.id} onVer={() => onNavigate?.("calendario")} />
 
       {stats.enCurso.length > 0 && (
         <Card>

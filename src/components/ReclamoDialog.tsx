@@ -50,7 +50,12 @@ export function ReclamoDialog({ objetivo, onClose }: { objetivo: ObjetivoReclamo
     }
   };
 
-  const que = objetivo?.tipo === "oferta" ? "estos horarios" : "este plan";
+  const que =
+    objetivo?.tipo === "oferta"
+      ? "estos horarios"
+      : objetivo?.tipo === "calendario"
+        ? "este calendario"
+        : "este plan";
 
   return (
     <Dialog open={objetivo != null} onOpenChange={(o) => !o && onClose()}>
@@ -82,7 +87,9 @@ export function ReclamoDialog({ objetivo, onClose }: { objetivo: ObjetivoReclamo
               placeholder={
                 objetivo?.tipo === "oferta"
                   ? "Ej.: la comisión 2 de Materia 3 es martes de 18 a 22, no lunes."
-                  : "Ej.: Materia 4 tiene como correlativa a Materia 2, no a Materia 1."
+                  : objetivo?.tipo === "calendario"
+                    ? "Ej.: en la página de la universidad la inscripción es el 29 de julio, no el 28."
+                    : "Ej.: Materia 4 tiene como correlativa a Materia 2, no a Materia 1."
               }
               className="w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             />

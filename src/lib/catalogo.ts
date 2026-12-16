@@ -4,12 +4,14 @@
 //   universidades/{id} → Universidad (lectura pública, escritura solo admin)
 //   planes/{id} → PlanCatalogo   (lectura pública, escritura solo admin)
 //   ofertas/{id} → OfertaCatalogo (lectura pública; aportes como los planes)
+//   calendarios/{uniId} → CalendarioCatalogo (lectura pública; lo sincroniza
+//                         cualquier alumno con una carrera de esa universidad)
 //   reclamos/{id} → Reclamo       (crea cualquiera con sesión; lee y borra el admin)
 //   admins/{uid} → {}            (se crea a mano en la consola de Firebase)
 
 import { addDoc, collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import type { OfertaCatalogo, PlanCatalogo, Reclamo, Universidad } from "@/types";
+import type { CalendarioCatalogo, OfertaCatalogo, PlanCatalogo, Reclamo, Universidad } from "@/types";
 
 export async function cargarPlanes(): Promise<PlanCatalogo[]> {
   const snap = await getDocs(collection(db, "planes"));
@@ -69,6 +71,19 @@ export async function guardarUniversidad(u: Universidad): Promise<void> {
 
 export async function borrarUniversidad(id: string): Promise<void> {
   await deleteDoc(doc(db, "universidades", id));
+}
+
+export async function cargarCalendarios(): Promise<CalendarioCatalogo[]> {
+  const snap = await getDocs(collection(db, "calendarios"));
+  return snap.docs.map((d) => ({ ...(d.data() as CalendarioCatalogo), id: d.id }));
+}
+
+export async function publicarCalendario(c: CalendarioCatalogo): Promise<void> {
+  await setDoc(doc(db, "calendarios", c.id), c);
+}
+
+export async function borrarCalendario(id: string): Promise<void> {
+  await deleteDoc(doc(db, "calendarios", id));
 }
 
 export async function crearReclamo(r: Omit<Reclamo, "id">): Promise<void> {

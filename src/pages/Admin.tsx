@@ -33,6 +33,7 @@ import { leerPlan } from "@/lib/parsers/leerArchivo";
 import { carreraId } from "@/store/useAppStore";
 import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
 import {
+  borrarCalendario,
   borrarPlanCatalogo,
   borrarReclamo,
   idPlanNuevo,
@@ -83,6 +84,7 @@ export function Admin() {
   const [moviendo, setMoviendo] = useState<PlanCatalogo | null>(null);
   const [ofertasDe, setOfertasDe] = useState<PlanCatalogo | null>(null);
   const ofertas = useCatalogo((s) => s.ofertas);
+  const calendarios = useCatalogo((s) => s.calendarios);
   const [editandoUni, setEditandoUni] = useState<Universidad | "nueva" | null>(null);
   const [subiendoPara, setSubiendoPara] = useState<string>("");
   const [aPublicar, setAPublicar] = useState<APublicar | null>(null);
@@ -116,6 +118,18 @@ export function Admin() {
       setAviso(`Título intermedio aplicado a ${p.nombre}.`);
     } catch (e) {
       setError("No se pudo aplicar: " + (e as Error).message);
+    }
+  };
+
+  /** Borra un calendario reclamado: el próximo alumno que sincronice lo vuelve a cargar. */
+  const borrarCalendarioReclamado = async (r: Reclamo) => {
+    setError(null);
+    try {
+      await borrarCalendario(r.objetivoId);
+      await resolverReclamo(r);
+      setAviso("Calendario borrado. Se vuelve a cargar cuando un alumno lo sincronice.");
+    } catch (e) {
+      setError("No se pudo borrar: " + (e as Error).message);
     }
   };
 
@@ -309,14 +323,20 @@ export function Admin() {
             <ul className="divide-y rounded-lg border">
               {reclamos.map((r) => {
                 const p = planes.find((x) => x.id === r.planId);
-                const sigue = r.tipo === "plan" ? !!p : ofertas.some((o) => o.id === r.objetivoId);
+                const sigue =
+                  r.tipo === "plan"
+                    ? !!p
+                    : r.tipo === "calendario"
+                      ? calendarios.some((c) => c.id === r.objetivoId)
+                      : ofertas.some((o) => o.id === r.objetivoId);
                 return (
                   <li key={r.id} className="space-y-2 px-4 py-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="font-medium">{r.titulo}</div>
                         <div className="text-xs text-muted-foreground">
-                          {r.tipo === "oferta" ? "Horarios" : "Plan"} · {fecha(r.creadoEn)}
+                          {r.tipo === "oferta" ? "Horarios" : r.tipo === "calendario" ? "Calendario" : "Plan"} ·{" "}
+                          {fecha(r.creadoEn)}
                           {!sigue && " · ya no existe"}
                         </div>
                       </div>
@@ -324,6 +344,11 @@ export function Admin() {
                         {r.tipo === "oferta" && p && (
                           <Button variant="outline" size="sm" onClick={() => setOfertasDe(p)}>
                             <CalendarDays className="size-3.5" /> Ver horarios
+                          </Button>
+                        )}
+                        {r.tipo === "calendario" && sigue && (
+                          <Button variant="outline" size="sm" onClick={() => borrarCalendarioReclamado(r)}>
+                            <Trash2 className="size-3.5" /> Borrar calendario
                           </Button>
                         )}
                         {r.propuesta && p && (

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { OfertaCatalogo, PlanCatalogo, Reclamo, Universidad } from "@/types";
+import type { CalendarioCatalogo, OfertaCatalogo, PlanCatalogo, Reclamo, Universidad } from "@/types";
 import { setCatalogo } from "@/lib/plantillas";
 import { carreraId, useAppStore } from "@/store/useAppStore";
 import { hayFirebase, useCuenta } from "@/store/useCuenta";
@@ -13,6 +13,7 @@ interface CatalogoState {
   planes: PlanCatalogo[];
   universidades: Universidad[];
   ofertas: OfertaCatalogo[];
+  calendarios: CalendarioCatalogo[];
   estado: "inicial" | "cargando" | "listo" | "error";
   error: string | null;
 }
@@ -20,13 +21,25 @@ interface CatalogoState {
 export const useCatalogo = create<CatalogoState>()(
   persist(
     () =>
-      ({ planes: [], universidades: [], ofertas: [], estado: "inicial", error: null }) as CatalogoState,
+      ({
+        planes: [],
+        universidades: [],
+        ofertas: [],
+        calendarios: [],
+        estado: "inicial",
+        error: null,
+      }) as CatalogoState,
     {
       name: "unigram-catalogo",
-      version: 3,
+      version: 4,
       migrate: (p) =>
-        ({ universidades: [], ofertas: [], ...(p as object) }) as unknown as CatalogoState,
-      partialize: (s) => ({ planes: s.planes, universidades: s.universidades, ofertas: s.ofertas }),
+        ({ universidades: [], ofertas: [], calendarios: [], ...(p as object) }) as unknown as CatalogoState,
+      partialize: (s) => ({
+        planes: s.planes,
+        universidades: s.universidades,
+        ofertas: s.ofertas,
+        calendarios: s.calendarios,
+      }),
     },
   ),
 );
@@ -50,14 +63,16 @@ export async function recargarCatalogo(): Promise<void> {
   useCatalogo.setState({ estado: "cargando", error: null });
   try {
     const m = await modulo();
-    const [planes, universidades, ofertas] = await Promise.all([
+    const [planes, universidades, ofertas, calendarios] = await Promise.all([
       m.cargarPlanes(),
       m.cargarUniversidades(),
       m.cargarOfertas(),
+      // Si las reglas todavía no tienen `calendarios`, que no tire abajo el resto.
+      m.cargarCalendarios().catch(() => useCatalogo.getState().calendarios),
     ]);
     planes.sort((a, b) => a.nombre.localeCompare(b.nombre));
     universidades.sort((a, b) => a.nombre.localeCompare(b.nombre));
-    useCatalogo.setState({ planes, universidades, ofertas, estado: "listo" });
+    useCatalogo.setState({ planes, universidades, ofertas, calendarios, estado: "listo" });
   } catch (e) {
     useCatalogo.setState({ estado: "error", error: String(e) });
   }
@@ -153,6 +168,35 @@ export async function borrarOferta(id: string): Promise<void> {
   const m = await modulo();
   await m.borrarOferta(id);
   useCatalogo.setState((s) => ({ ofertas: s.ofertas.filter((o) => o.id !== id) }));
+}
+
+export async function publicarCalendario(c: CalendarioCatalogo): Promise<void> {
+  const m = await modulo();
+  await m.publicarCalendario(c);
+  useCatalogo.setState((s) => ({ calendarios: [...s.calendarios.filter((x) => x.id !== c.id), c] }));
+}
+
+export async function borrarCalendario(id: string): Promise<void> {
+  const m = await modulo();
+  await m.borrarCalendario(id);
+  useCatalogo.setState((s) => ({ calendarios: s.calendarios.filter((c) => c.id !== id) }));
+}
+
+/**
+ * Universidad, facultad y calendario académico de la carrera activa (si su
+ * plan está en el catálogo).
+ */
+export function useCalendarioDeCarrera(carreraId: string | undefined): {
+  plan?: PlanCatalogo;
+  universidad?: Universidad;
+  calendario?: CalendarioCatalogo;
+} {
+  const plan = useCatalogo((s) => (carreraId ? s.planes.find((p) => p.id === carreraId) : undefined));
+  const universidades = useCatalogo((s) => s.universidades);
+  const calendarios = useCatalogo((s) => s.calendarios);
+  const universidad = plan ? universidadDe(plan, universidades) : undefined;
+  const calendario = universidad ? calendarios.find((c) => c.id === universidad.id) : undefined;
+  return { plan, universidad, calendario };
 }
 
 /** "2026-1C" → "1er cuatrimestre 2026". */

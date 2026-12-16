@@ -48,9 +48,12 @@ export default function App() {
 
   // Al abrir: si hay datos, ir al dashboard; si no, quedarse en Importar para
   // que el usuario cargue su carrera. No se carga nada por defecto.
+  // Si vuelve del marcador de sincronizar el calendario académico (#calendario=…),
+  // directo al Calendario, que lee el hash.
   useEffect(() => {
     if (booted) return;
-    setPage(hasData ? "dashboard" : "importar");
+    const desdeMarcador = window.location.hash.startsWith("#calendario=");
+    setPage(desdeMarcador ? "calendario" : hasData ? "dashboard" : "importar");
     setBooted(true);
   }, [booted, hasData]);
 
