@@ -8,6 +8,7 @@ import type { EventoAcademico, TipoEventoAcademico, Universidad } from "@/types"
  */
 const PAGINAS: Record<string, string> = {
   unlam: "https://www.unlam.edu.ar/calendario-academico/",
+  unahur: "https://unahur.edu.ar/calendario-academico/",
 };
 
 export function paginaCalendario(u: Universidad | undefined): string | undefined {
@@ -89,7 +90,7 @@ export function cuatrimestresDelCalendario(
 ): CuatrimestreCalendario[] {
   const porSeccion = new Map<string, { inicio?: string; fin?: string }>();
   for (const e of eventos) {
-    if (e.tipo !== "clases" || !/cuatrimestre/i.test(e.seccion) || /ingresantes/i.test(e.titulo)) continue;
+    if (e.tipo !== "clases" || !/cuatrimestre|verano/i.test(e.seccion) || /ingresantes/i.test(e.titulo)) continue;
     if (e.departamentos.includes("Escuelas")) continue;
     const s = porSeccion.get(e.seccion) ?? {};
     if (/^inicio/i.test(e.titulo)) s.inicio = s.inicio && s.inicio < e.desde ? s.inicio : e.desde;

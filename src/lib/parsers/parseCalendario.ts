@@ -2,10 +2,11 @@
 //
 // La UNLaM lo publica en un acordeón: cada sección ("Segundo Cuatrimestre
 // 2026", "Instancia Diciembre 2026"…) tiene una tabla Actividad → Fechas. El
-// HTML trae todas las secciones aunque estén cerradas.
+// HTML trae todas las secciones aunque estén cerradas. La UNAHUR, en bloques
+// con un título (<h4>) y tablas Actividad → Fechas, bajo el año (<h1>).
 //
-// La página está detrás de Cloudflare: no se puede bajar desde un servidor. La
-// lee el navegador del alumno, de dos formas:
+// La página la lee el navegador del alumno (la de la UNLaM está detrás de
+// Cloudflare y no se puede bajar desde un servidor), de dos formas:
 //   - el marcador "Sincronizar" (bookmarklet): corre en la página de la
 //     universidad y abre Unigram con las secciones en el #hash;
 //   - la página guardada con Ctrl+S (.html), que se sube acá.
@@ -33,17 +34,43 @@ export function extraerSecciones(raiz: ParentNode): SeccionCalendario[] {
       .replace(/ *\n */g, "\n")
       .trim();
   };
-  const out: SeccionCalendario[] = [];
-  raiz.querySelectorAll(".accordion-section").forEach((s) => {
-    const t = s.querySelector(".accordion-title");
+  const filasDe = (el: Element): string[][] => {
     const filas: string[][] = [];
-    s.querySelectorAll(".accordion-content tr").forEach((tr) => {
+    el.querySelectorAll("tr").forEach((tr) => {
       const celdas = Array.from(tr.querySelectorAll("th,td")).map(texto);
       if (celdas.length >= 2) filas.push(celdas);
     });
+    return filas;
+  };
+  const out: SeccionCalendario[] = [];
+  // UNLaM: acordeón.
+  raiz.querySelectorAll(".accordion-section").forEach((s) => {
+    const t = s.querySelector(".accordion-title");
+    const c = s.querySelector(".accordion-content");
+    const filas = c ? filasDe(c) : [];
     if (t && filas.length) out.push({ titulo: texto(t), filas });
   });
-  return out;
+  if (out.length) return out;
+  // UNAHUR: bajo "CALENDARIO ACADÉMICO 2026", bloques de una fila cada uno;
+  // el que trae título (<h4>) abre una sección y los siguientes se le suman.
+  let anio = "";
+  let actual: SeccionCalendario | null = null;
+  raiz.querySelectorAll("h1, .et_pb_blurb_container").forEach((el) => {
+    if (el.tagName.toUpperCase() === "H1") {
+      const m = (el.textContent || "").match(/\b(20\d{2})\b/);
+      if (m) anio = m[1];
+      actual = null;
+      return;
+    }
+    const t = el.querySelector("h2,h3,h4,h5");
+    if (t) {
+      const titulo = texto(t);
+      actual = { titulo: /\b20\d{2}\b/.test(titulo) || !anio ? titulo : `${titulo} ${anio}`, filas: [] };
+      out.push(actual);
+    }
+    if (actual) actual.filas.push(...filasDe(el));
+  });
+  return out.filter((x) => x.filas.length > 0);
 }
 
 /** Secciones de una página guardada (.html). */
@@ -97,9 +124,10 @@ const MESES: Record<string, number> = {
 const iso = (y: number, m: number, d: number) =>
   `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
+// El año puede venir con "de" o sin ("1 de agosto 2026").
 const RANGO =
-  /(\d{1,2})(?:\s+de\s+([a-z]+))?(?:\s+de\s+(\d{4}))?\s+(?:al|y|a)\s+(\d{1,2})\s+de\s+([a-z]+)(?:\s+de\s+(\d{4}))?/i;
-const DIA = /(\d{1,2})\s+de\s+([a-z]+)(?:\s+de\s+(\d{4}))?/i;
+  /(\d{1,2})(?:\s+de\s+([a-z]+))?(?:\s+(?:de\s+)?(\d{4}))?\s+(?:al|y|a)\s+(\d{1,2})\s+de\s+([a-z]+)(?:\s+(?:de\s+)?(\d{4}))?/i;
+const DIA = /(\d{1,2})\s+de\s+([a-z]+)(?:\s+(?:de\s+)?(\d{4}))?/i;
 
 /**
  * Fechas de una celda: "24 de julio de 2026", "27 de julio al 30 de julio de
@@ -160,9 +188,11 @@ export function leerHorario(resto: string): { horario?: string; turnos?: TurnoDn
 }
 
 function tipoDe(titulo: string, seccion: string): TipoEventoAcademico {
-  if (/ingreso/i.test(seccion)) return "ingreso";
+  if (/ingres(o|antes)/i.test(seccion)) return "ingreso";
   if (/verificaci/i.test(titulo)) return "verificacion";
-  if (/inscripci/i.test(titulo)) return "inscripcion";
+  // Avisos y trámites que nombran la inscripción pero no son para anotarse.
+  if (/^(publicaci|sistema de inscripci|solicitud)/i.test(titulo)) return "tramite";
+  if (/inscripci|repechaje/i.test(titulo)) return "inscripcion";
   if (/^(inicio|finalizaci)/i.test(titulo)) return "clases";
   if (/ex[aá]men/i.test(titulo)) return "examenes";
   return "tramite";
@@ -216,6 +246,14 @@ export function eventosDeSecciones(secciones: SeccionCalendario[]): EventoAcadem
       }
 
       const tipo = tipoDe(titulo, seccion);
+      // "Desarrollo del Primer Cuatrimestre 2027: 29 de marzo al 17 de julio"
+      // (UNAHUR): inicio y fin de clases, como en las demás.
+      if (/^desarrollo de(l| la)\b/i.test(titulo) && tipo !== "ingreso" && f.desde !== f.hasta) {
+        const base = { seccion, tipo: "clases" as const, departamentos };
+        eventos.push({ ...base, titulo: "Inicio de clases", desde: f.desde, hasta: f.desde });
+        eventos.push({ ...base, titulo: "Finalización de clases", desde: f.hasta, hasta: f.hasta });
+        continue;
+      }
       // Los trámites dicen solo a quién aplican ("Todas las carreras de
       // grado"): el qué está en el nombre de la sección.
       if (tipo === "tramite") titulo = `${seccion}: ${titulo}`;
@@ -299,7 +337,16 @@ export function eventosPara(eventos: EventoAcademico[], facultad: string | undef
 }
 
 /** "Inscripción a exámenes finales, libres y acreditaciones" → "Inscripción a finales". */
-const tituloCorto = (t: string) => (/inscripci.*ex[aá]men/i.test(t) ? "Inscripción a finales" : t);
+const tituloCorto = (t: string) => {
+  // UNAHUR: "Preinscripción a materias Primer Cuatrimestre 2027 para
+  // estudiantes" → "Inscripción a materias" (el cuatrimestre va aparte).
+  if (/^(pre)?inscripci[oó]n a materias/i.test(t) && !/ingresantes/i.test(t)) return "Inscripción a materias";
+  if (/^repechaje/i.test(t)) return "Repechaje de inscripción a materias";
+  if (!/inscripci.*ex[aá]men/i.test(t)) return t;
+  // "Inscripción a exámenes finales octubre" (UNAHUR) → "… de octubre".
+  const mes = t.match(/finales\s+(?:de\s+)?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/i);
+  return mes ? `Inscripción a finales de ${mes[1].toLowerCase()}` : "Inscripción a finales";
+};
 
 /**
  * "Tercer Cuatrimestre 2026 - Curso de verano 2027" → "curso de verano";
