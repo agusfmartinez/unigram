@@ -238,6 +238,22 @@ export function Correlatividades({ onNavigate }: { onNavigate?: (p: "plan") => v
     return result;
   }, [correlatividades, nodeMap]);
 
+  // Sugerencias: de las que ya se pueden cursar, cuáles destraban más.
+  const sugerencias = useMemo(
+    () => sugerirProximas(enMapa, materias, correlatividades, habilitadas),
+    [enMapa, materias, correlatividades, habilitadas],
+  );
+
+  // Elegir una materia desde las sugerencias: resaltarla y llevar el mapa hasta ella.
+  const verEnMapa = (codigo: string) => {
+    setSelectedNode(codigo);
+    const el = scrollRef.current;
+    const n = nodeMap[codigo];
+    if (!el || !n) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.scrollTo({ left: n.x - el.clientWidth / 2, top: n.y - 80, behavior: "smooth" });
+  };
+
   const svgH = Math.max(400, ...nodeList.map((n) => n.y + n.height + 60));
   const svgW = Math.max(900, xPos(anios.length - 1, 1) + NODE_W / 2 + 50);
 
@@ -549,7 +565,127 @@ export function Correlatividades({ onNavigate }: { onNavigate?: (p: "plan") => v
           })}
         </svg>
       </div>
+
+      <ProximasSugeridas sugerencias={sugerencias} onVer={verEnMapa} />
     </div>
+  );
+}
+
+interface Sugerencia {
+  materia: Materia;
+  /** Pendientes que quedan habilitadas apenas se apruebe esta. */
+  destraba: Materia[];
+  /** Pendientes que dependen de esta, directa o indirectamente. */
+  abre: number;
+}
+
+/**
+ * Ordena las materias que ya se pueden cursar por cuántas destraba: primero
+ * las que habilitan más materias apenas se aprueban; a igualdad, las que
+ * abren camino a más materias en total, y después las de años anteriores.
+ */
+function sugerirProximas(
+  enMapa: Materia[],
+  materias: Materia[],
+  correlatividades: Record<string, string[]>,
+  habilitadas: Set<string>,
+): Sugerencia[] {
+  const porCodigo = new Map(materias.map((m) => [m.codigo, m]));
+  const pendientes = enMapa.filter((m) => m.estado === "pendiente");
+  const dependientes = new Map<string, Materia[]>();
+  for (const m of pendientes)
+    for (const c of correlatividades[m.codigo] ?? []) {
+      if (!dependientes.has(c)) dependientes.set(c, []);
+      dependientes.get(c)!.push(m);
+    }
+  const aprobadaSi = (codigo: string, nueva: string) => {
+    if (codigo === nueva) return true;
+    const m = porCodigo.get(codigo);
+    return !!m && estaAprobada(m.estado);
+  };
+  return pendientes
+    .filter((m) => habilitadas.has(m.codigo))
+    .map((m) => {
+      const destraba = (dependientes.get(m.codigo) ?? []).filter((d) =>
+        (correlatividades[d.codigo] ?? []).every((c) => aprobadaSi(c, m.codigo)),
+      );
+      const vistas = new Set<string>();
+      const pila = [m.codigo];
+      while (pila.length) {
+        for (const d of dependientes.get(pila.pop()!) ?? [])
+          if (!vistas.has(d.codigo)) {
+            vistas.add(d.codigo);
+            pila.push(d.codigo);
+          }
+      }
+      return { materia: m, destraba, abre: vistas.size };
+    })
+    .sort(
+      (a, b) =>
+        b.destraba.length - a.destraba.length ||
+        b.abre - a.abre ||
+        (a.materia.anio || 99) - (b.materia.anio || 99),
+    );
+}
+
+/** Debajo del mapa: qué conviene cursar según cuántas materias destraba. */
+function ProximasSugeridas({
+  sugerencias,
+  onVer,
+}: {
+  sugerencias: Sugerencia[];
+  onVer: (codigo: string) => void;
+}) {
+  const [todas, setTodas] = useState(false);
+  if (sugerencias.length === 0) return null;
+  const visibles = todas ? sugerencias : sugerencias.slice(0, 6);
+  return (
+    <section className="space-y-3 rounded-xl bg-card p-4 ring-1 ring-border">
+      <div>
+        <h2 className="font-semibold">Qué cursar después</h2>
+        <p className="text-sm text-pretty text-muted-foreground">
+          Las materias que ya podés cursar, ordenadas por cuántas te destraban. Tocá una para verla
+          en el mapa.
+        </p>
+      </div>
+      <ol className="divide-y">
+        {visibles.map(({ materia, destraba, abre }, i) => (
+          <li key={materia.codigo} className="flex gap-3 py-2.5">
+            <span className="w-5 shrink-0 pt-0.5 text-right text-sm tabular-nums text-muted-foreground">
+              {i + 1}
+            </span>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <button
+                  type="button"
+                  onClick={() => onVer(materia.codigo)}
+                  className="text-left text-sm font-medium underline-offset-2 hover:text-primary hover:underline"
+                >
+                  {materia.nombre}
+                  <span className="ml-1.5 font-mono text-xs text-muted-foreground">({materia.codigo})</span>
+                </button>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {destraba.length === 0
+                    ? "no destraba otras por ahora"
+                    : `destraba ${destraba.length} ${destraba.length === 1 ? "materia" : "materias"}`}
+                  {abre > destraba.length && ` · abre camino a ${abre}`}
+                </span>
+              </div>
+              {destraba.length > 0 && (
+                <p className="text-xs text-pretty text-muted-foreground">
+                  {destraba.map((d) => d.nombre).join(" · ")}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+      {sugerencias.length > 6 && (
+        <Button variant="ghost" size="sm" onClick={() => setTodas((v) => !v)}>
+          {todas ? "Ver menos" : `Ver las ${sugerencias.length}`}
+        </Button>
+      )}
+    </section>
   );
 }
 
