@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { leerPlan } from "@/lib/parsers/leerArchivo";
 import { carreraId } from "@/store/useAppStore";
 import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
+import { abrirSincronizar } from "@/store/useSincronizarCalendario";
 import {
   borrarCalendario,
   borrarPlanCatalogo,
@@ -627,6 +628,7 @@ export function Admin() {
 
           {universidades.map((u) => {
             const lista = planesDe(u.id);
+            const cal = calendarios.find((c) => c.id === u.id);
             return (
               <section key={u.id} className="space-y-2 border-t pt-5 first-of-type:border-t-0 first-of-type:pt-0">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -641,6 +643,18 @@ export function Admin() {
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      title={
+                        cal
+                          ? `Calendario académico: ${cal.eventos.length} fechas, actualizado el ${fecha(cal.actualizadoEn)}`
+                          : "Sin calendario académico: sincronizalo desde la página oficial"
+                      }
+                      onClick={() => abrirSincronizar(u.id)}
+                    >
+                      <CalendarDays className="size-3.5" /> Calendario
+                    </Button>
                     <Button variant="outline" size="sm" onClick={() => subirXls(u.id)}>
                       <Upload className="size-3.5" /> Subir plan
                     </Button>

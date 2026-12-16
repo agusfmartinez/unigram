@@ -21,6 +21,9 @@ import { ConflictoSync } from "@/components/cuenta/ConflictoSync";
 import { Bienvenida } from "@/components/bienvenida/Bienvenida";
 import { useActiveCarrera, useHasData } from "@/store/useAppStore";
 import { useFunciones } from "@/store/useCatalogo";
+import { SincronizarCalendarioDialog } from "@/components/calendario/SincronizarCalendarioDialog";
+import { leerHash } from "@/lib/parsers/parseCalendario";
+import { recibirMarcador } from "@/store/useSincronizarCalendario";
 
 export default function App() {
   const hasData = useHasData();
@@ -48,12 +51,18 @@ export default function App() {
 
   // Al abrir: si hay datos, ir al dashboard; si no, quedarse en Importar para
   // que el usuario cargue su carrera. No se carga nada por defecto.
-  // Si vuelve del marcador de sincronizar el calendario académico (#calendario=…),
-  // directo al Calendario, que lee el hash.
+  // Si vuelve del marcador de sincronizar el calendario académico, las fechas
+  // vienen en el hash (#calendario=…): se abre el diálogo para publicarlas.
+  useEffect(() => {
+    const d = leerHash(window.location.hash);
+    if (!d) return;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    recibirMarcador(d);
+  }, []);
+
   useEffect(() => {
     if (booted) return;
-    const desdeMarcador = window.location.hash.startsWith("#calendario=");
-    setPage(desdeMarcador ? "calendario" : hasData ? "dashboard" : "importar");
+    setPage(hasData ? "dashboard" : "importar");
     setBooted(true);
   }, [booted, hasData]);
 
@@ -111,6 +120,7 @@ export default function App() {
     <div className="flex min-h-screen">
       <InstallPrompt />
       <ConflictoSync />
+      <SincronizarCalendarioDialog />
       {/* Desktop sidebar */}
       <aside
         className={cn(

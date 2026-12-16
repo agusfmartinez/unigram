@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -15,11 +15,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { EnCursoModal, TURNOS } from "@/components/materia/EnCursoModal";
 import { cn } from "@/lib/utils";
 import { CalendarioAcademicoCard, useEventosAcademicos } from "@/components/calendario/CalendarioAcademico";
-import {
-  SincronizarCalendarioDialog,
-  type DatosMarcador,
-} from "@/components/calendario/SincronizarCalendarioDialog";
-import { horarioPara, leerHash } from "@/lib/parsers/parseCalendario";
+import { horarioPara } from "@/lib/parsers/parseCalendario";
+import { abrirSincronizar } from "@/store/useSincronizarCalendario";
 import { useActiveCarrera } from "@/store/useAppStore";
 import { usePreferencias } from "@/store/usePreferencias";
 import type { EventoAcademico, Materia } from "@/types";
@@ -68,19 +65,8 @@ export function Calendario() {
   const [ver, setVer] = useState({ y: hoy.getFullYear(), m: hoy.getMonth() }); // m: 0-11
   const [diaSel, setDiaSel] = useState<number | null>(hoy.getDate());
   const [abierta, setAbierta] = useState<Abierta>(null);
-  const [sincronizar, setSincronizar] = useState(false);
-  const [delMarcador, setDelMarcador] = useState<DatosMarcador | null>(null);
   const { eventos: academicos } = useEventosAcademicos(carrera?.id);
   const paridad = usePreferencias((s) => s.paridadDni);
-
-  // Vuelta del marcador "Unigram: calendario": las secciones vienen en el hash.
-  useEffect(() => {
-    const d = leerHash(window.location.hash);
-    if (!d) return;
-    history.replaceState(null, "", window.location.pathname + window.location.search);
-    setDelMarcador(d);
-    setSincronizar(true);
-  }, []);
 
   const materias = carrera?.materias ?? [];
   const cursadas = carrera?.cursadas ?? {};
@@ -411,7 +397,7 @@ export function Calendario() {
         </Card>
       )}
 
-      <CalendarioAcademicoCard carreraId={carrera.id} onSincronizar={() => setSincronizar(true)} />
+      <CalendarioAcademicoCard carreraId={carrera.id} onSincronizar={() => abrirSincronizar()} />
 
       <p className="text-xs text-muted-foreground">
         Las cursadas se muestran en sus días de la semana; parciales y finales, en su fecha. Tocá
@@ -423,16 +409,6 @@ export function Calendario() {
           <CalendarDays className="size-4" /> Todavía no hay exámenes ni cursadas cargadas.
         </div>
       )}
-
-      <SincronizarCalendarioDialog
-        open={sincronizar}
-        carreraId={carrera.id}
-        inicial={delMarcador}
-        onClose={() => {
-          setSincronizar(false);
-          setDelMarcador(null);
-        }}
-      />
 
       <EnCursoModal
         materia={abierta?.materia ?? null}

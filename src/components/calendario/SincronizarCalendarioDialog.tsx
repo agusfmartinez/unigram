@@ -17,34 +17,41 @@ import {
   type SeccionCalendario,
 } from "@/lib/parsers/parseCalendario";
 import { fechaEvento, paginaCalendario } from "@/lib/calendarioAcademico";
-import { publicarCalendario, useCalendarioDeCarrera } from "@/store/useCatalogo";
+import { useAppStore } from "@/store/useAppStore";
+import { publicarCalendario, useCalendarioDeCarrera, useCatalogo } from "@/store/useCatalogo";
 import { useCuenta } from "@/store/useCuenta";
+import {
+  cerrarSincronizar,
+  elegirUniversidad,
+  useSincronizarCalendario,
+} from "@/store/useSincronizarCalendario";
 import type { EventoAcademico } from "@/types";
-
-export interface DatosMarcador {
-  fuente: string;
-  secciones: SeccionCalendario[];
-}
 
 /**
  * Sincronizar el calendario académico de la universidad desde su página
  * oficial. La página no se puede leer desde un servidor (Cloudflare): la lee el
  * navegador del alumno con el marcador, o subiendo la página guardada. Lo que
  * se publica queda para todos los alumnos de esa universidad.
+ *
+ * Un alumno sincroniza el de la universidad de su carrera activa; el admin,
+ * el de cualquier universidad (la elige acá). Uno solo para toda la app (se
+ * monta en App), manejado por `useSincronizarCalendario`.
  */
-export function SincronizarCalendarioDialog({
-  open,
-  carreraId,
-  inicial,
-  onClose,
-}: {
-  open: boolean;
-  carreraId: string;
-  /** Lo que trajo el marcador (hash), si volvió de ahí. */
-  inicial: DatosMarcador | null;
-  onClose: () => void;
-}) {
-  const { plan, universidad, calendario } = useCalendarioDeCarrera(carreraId);
+export function SincronizarCalendarioDialog() {
+  const { abierto: open, inicial, uniId } = useSincronizarCalendario();
+  const onClose = cerrarSincronizar;
+  const activaId = useAppStore((s) => s.carreraActivaId);
+  const propio = useCalendarioDeCarrera(activaId ?? undefined);
+  const esAdmin = useCuenta((s) => s.esAdmin);
+  const universidades = useCatalogo((s) => s.universidades);
+  const calendarios = useCatalogo((s) => s.calendarios);
+
+  const elegidaId = esAdmin ? (uniId ?? propio.universidad?.id) : propio.universidad?.id;
+  const universidad = universidades.find((u) => u.id === elegidaId);
+  const calendario = calendarios.find((c) => c.id === elegidaId);
+  // El plan del alumno, si es de esa universidad: filtra la vista previa por su
+  // facultad y es lo que las reglas comprueban.
+  const plan = propio.universidad?.id === elegidaId ? propio.plan : undefined;
   const uid = useCuenta((s) => s.usuario?.uid);
   const pagina = paginaCalendario(universidad);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -97,19 +104,20 @@ export function SincronizarCalendarioDialog({
   };
 
   const publicar = async () => {
-    if (!leido || !uid || !plan || !universidad) return;
+    if (!leido || !puedePublicar || !uid || !universidad) return;
     setEstado("publicando");
     setError(null);
     try {
       await publicarCalendario({
         id: universidad.id,
         universidadId: universidad.id,
-        planId: plan.id,
+        planId: plan?.id ?? "",
         eventos: leido.eventos,
         fuente: leido.fuente.slice(0, 500),
         actualizadoEn: new Date().toISOString(),
         creadoPor: uid,
-        verificado: false,
+        // Lo que publica el admin queda verificado.
+        verificado: esAdmin,
       });
       setEstado("publicado");
     } catch (e) {
@@ -123,6 +131,7 @@ export function SincronizarCalendarioDialog({
     }
   };
 
+  const puedePublicar = !!uid && !!universidad && (esAdmin || !!plan);
   const tuyos = leido ? eventosPara(leido.eventos, plan?.facultad) : [];
   const sigla = universidad?.sigla || universidad?.nombre || "tu universidad";
 
@@ -137,9 +146,32 @@ export function SincronizarCalendarioDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {!plan || !universidad ? (
+        {esAdmin && estado !== "publicado" && (
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Universidad</span>
+            <select
+              value={elegidaId ?? ""}
+              onChange={(e) => elegirUniversidad(e.target.value)}
+              className="h-9 flex-1 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <option value="" disabled>
+                Elegí una…
+              </option>
+              {universidades.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nombre}
+                  {u.sigla ? ` (${u.sigla})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {!universidad ? (
           <p className="text-sm text-muted-foreground">
-            Tu carrera no está en el catálogo compartido, así que no sabemos de qué universidad es.
+            {esAdmin
+              ? "Elegí de qué universidad es el calendario."
+              : "Tu carrera no está en el catálogo compartido, así que no sabemos de qué universidad es."}
           </p>
         ) : estado === "publicado" ? (
           <p className="text-sm">
@@ -162,7 +194,7 @@ export function SincronizarCalendarioDialog({
             </p>
             <div>
               <div className="mb-1 text-xs font-medium text-muted-foreground">
-                Inscripciones que te tocan ({plan.facultad || "todas"})
+                {plan ? `Inscripciones que te tocan (${plan.facultad || "todas"})` : "Inscripciones"}
               </div>
               <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg bg-muted/40 p-2 text-xs">
                 {tuyos
@@ -248,7 +280,7 @@ export function SincronizarCalendarioDialog({
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <DialogFooter>
-          {leido && estado !== "publicado" && plan && universidad && uid ? (
+          {leido && estado !== "publicado" && puedePublicar ? (
             <>
               <Button variant="ghost" onClick={() => setLeido(null)}>
                 Volver
