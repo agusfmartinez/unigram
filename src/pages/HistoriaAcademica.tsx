@@ -61,6 +61,7 @@ export function HistoriaAcademica({ onNavigate }: { onNavigate?: (p: "plan") => 
   // Claves colapsadas: "2025" (año) o "2025|1er cuatrimestre" (cuatrimestre).
   const [colapsados, setColapsados] = useState<Set<string>>(new Set());
   const [vista, setVista] = useState<Vista>("carrera");
+  const [filtro, setFiltro] = useState<"todas" | "aprobado" | "equivalencia">("todas");
 
   const hayTecnico = (carrera?.materias ?? []).some((m) => m.esPrincipal && m.tituloIntermedio);
   const verTecnico = hayTecnico && vista === "tecnico";
@@ -96,7 +97,8 @@ export function HistoriaAcademica({ onNavigate }: { onNavigate?: (p: "plan") => 
 
   const { porAnio, promedio, pct, calificaciones } = useMemo(() => {
     const map = new Map<string, Logro[]>();
-    for (const l of [...logros, ...acas]) {
+    const pasa = (l: Logro) => filtro === "todas" || l.estado === filtro;
+    for (const l of [...logros, ...acas].filter(pasa)) {
       const y = l.fecha?.split("/")[2] || "Sin fecha";
       if (!map.has(y)) map.set(y, []);
       map.get(y)!.push(l);
@@ -119,7 +121,10 @@ export function HistoriaAcademica({ onNavigate }: { onNavigate?: (p: "plan") => 
       notas.length > 0 ? (notas.reduce((s, n) => s + n, 0) / notas.length).toFixed(2) : "—";
     const pct = principalesTotal > 0 ? Math.round((logros.length / principalesTotal) * 100) : 0;
     return { porAnio, promedio, pct, calificaciones: notas.length };
-  }, [logros, acas, principalesTotal]);
+  }, [logros, acas, principalesTotal, filtro]);
+
+  const cuantas = (e: EstadoMateria) => [...logros, ...acas].filter((l) => l.estado === e).length;
+  const hayEquivalencias = cuantas("equivalencia") > 0;
 
   const toggle = (y: string) =>
     setColapsados((prev) => {
@@ -167,6 +172,30 @@ export function HistoriaAcademica({ onNavigate }: { onNavigate?: (p: "plan") => 
           </StatCard>
         </div>
       </div>
+
+      {hayEquivalencias && logros.length > 0 && (
+        <div role="tablist" aria-label="Filtrar materias" className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-sm">
+          {([
+            ["todas", "Todas", logros.length + acas.length],
+            ["aprobado", "Aprobadas", cuantas("aprobado")],
+            ["equivalencia", "Equivalencias", cuantas("equivalencia")],
+          ] as const).map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={filtro === id}
+              onClick={() => setFiltro(id)}
+              className={cn(
+                "rounded-md px-3 py-1.5 font-medium whitespace-nowrap transition-colors",
+                filtro === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label} <span className="tabular-nums text-muted-foreground">{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {logros.length === 0 ? (
         <EmptyState

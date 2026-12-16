@@ -102,7 +102,7 @@ export default function App() {
       case "calendario":
         return <Calendario />;
       case "oferta":
-        return funciones.simulador ? <Oferta /> : <Dashboard onNavigate={navigate} />;
+        return funciones.simulador ? <Oferta onNavigate={navigate} /> : <Dashboard onNavigate={navigate} />;
       case "importar":
         return <Importar onNavigate={navigate} />;
       case "admin":

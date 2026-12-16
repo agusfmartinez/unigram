@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, CalendarDays, Copy, Plus, Search, Trash2, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarDays, Copy, Plus, Search, Trash2, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,13 +10,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/EmptyState";
 import { CargarOfertaDialog } from "@/components/oferta/CargarOfertaDialog";
 import { cn } from "@/lib/utils";
 import { estaAprobada } from "@/lib/estado";
 import { useActiveCarrera, useAppStore } from "@/store/useAppStore";
 import { nombreCuatrimestre, ofertasDePlan, useCatalogo } from "@/store/useCatalogo";
-import type { ComisionOferta, EscenarioSim, Franja, Materia } from "@/types";
+import type { ComisionOferta, EscenarioSim, Franja, Materia, Turno } from "@/types";
 
 // Simulador de inscripción: elegís una comisión por materia de la oferta del
 // cuatrimestre y se arma la semana. Los armados (escenarios) se guardan en la
@@ -54,7 +62,10 @@ const minutos = (hhmm: string) => {
 const horaCorta = (hhmm: string) => (hhmm.endsWith(":00") ? String(Number(hhmm.slice(0, 2))) : hhmm);
 const franjaTexto = (f: Franja) => `${DIAS_CORTOS[f.dia]} ${horaCorta(f.inicio)}–${horaCorta(f.fin)}`;
 const nuevoId = () => Math.random().toString(36).slice(2, 9);
-const ESCENARIO_INICIAL: EscenarioSim = { id: "a", nombre: "Plan A", seleccion: {} };
+const ESCENARIO_INICIAL: EscenarioSim = { id: "a", nombre: "Plan 1", seleccion: {} };
+/** Alternativas por cuatrimestre. Se muestran numeradas por posición: Plan 1, 2, 3. */
+const MAX_ESCENARIOS = 3;
+const TURNO_DE: Record<"m" | "t" | "n", Turno> = { m: "manana", t: "tarde", n: "noche" };
 
 interface Bloque {
   codigo: string;
@@ -87,9 +98,14 @@ function acomodar(bloques: Omit<Bloque, "carril" | "carriles" | "choca">[]): Blo
   }));
 }
 
-export function Oferta() {
+export function Oferta({ onNavigate }: { onNavigate?: (p: "plan" | "dashboard") => void }) {
   const carrera = useActiveCarrera();
   const setSimulaciones = useAppStore((s) => s.setSimulaciones);
+  const updateMateria = useAppStore((s) => s.updateMateria);
+  const updateCursada = useAppStore((s) => s.updateCursada);
+  const setFocusMateria = useAppStore((s) => s.setFocusMateria);
+  const [inscribiendo, setInscribiendo] = useState(false);
+  const [inscripto, setInscripto] = useState<number | null>(null);
   const ofertasTodas = useCatalogo((s) => s.ofertas);
   const ofertas = useMemo(() => ofertasDePlan(ofertasTodas, carrera?.id), [ofertasTodas, carrera?.id]);
   const [ofertaId, setOfertaId] = useState("");
@@ -243,11 +259,38 @@ export function Oferta() {
     actualizarActivo({ seleccion: sel });
   };
 
+  const irAPlan = (codigo: string) => {
+    setFocusMateria(codigo);
+    onNavigate?.("plan");
+  };
+
+  // "Me inscribí": las materias del plan elegido pasan a en curso, con la
+  // comisión, el docente, los días y el turno de la oferta.
+  const inscribirme = () => {
+    if (!carrera) return;
+    for (const e of elegidas) {
+      const m = materiaPorCodigo.get(e.codigo);
+      if (!m) continue;
+      if (m.estado !== "en_curso") updateMateria(carrera.id, m.id, { estado: "en_curso" });
+      const dias = [...new Set(e.comision.franjas.map((f) => f.dia))].sort().map((d) => DIAS[d]);
+      const t = turnoDe(e.comision);
+      updateCursada(carrera.id, m.id, {
+        comision: e.comision.comision,
+        profesores: e.comision.docente || undefined,
+        dias: dias.length ? dias : undefined,
+        turno: t ? TURNO_DE[t] : undefined,
+        regularizada: undefined,
+      });
+    }
+    setInscribiendo(false);
+    setInscripto(elegidas.length);
+  };
+
   const agregarEscenario = (copiar: boolean) => {
-    const letra = String.fromCharCode(65 + escenarios.length);
+    if (escenarios.length >= MAX_ESCENARIOS) return;
     const nuevo: EscenarioSim = {
       id: nuevoId(),
-      nombre: `Plan ${letra}`,
+      nombre: `Plan ${escenarios.length + 1}`,
       seleccion: copiar ? { ...activo.seleccion } : {},
     };
     guardar([...escenarios, nuevo]);
@@ -296,7 +339,18 @@ export function Oferta() {
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-medium">
               {color && <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />}
-              <span className="truncate">{m.nombre}</span>
+              {onNavigate ? (
+                <button
+                  type="button"
+                  onClick={() => irAPlan(m.codigo)}
+                  title="Ver en el plan de estudios"
+                  className="truncate text-left underline-offset-2 hover:text-primary hover:underline"
+                >
+                  {m.nombre}
+                </button>
+              ) : (
+                <span className="truncate">{m.nombre}</span>
+              )}
             </div>
             <div className="text-xs text-muted-foreground">
               <span className="font-mono">{m.codigo}</span>
@@ -390,7 +444,7 @@ export function Oferta() {
         )}
 
         <div role="tablist" aria-label="Escenarios" className="inline-flex flex-wrap rounded-lg border bg-muted/40 p-0.5 text-sm">
-          {escenarios.map((e) => (
+          {escenarios.map((e, i) => (
             <button
               key={e.id}
               type="button"
@@ -404,22 +458,34 @@ export function Oferta() {
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {e.nombre}
+              Plan {i + 1}
             </button>
           ))}
         </div>
         <div className="flex gap-1">
-          <Button variant="ghost" size="sm" onClick={() => agregarEscenario(false)} title="Nuevo escenario vacío">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => agregarEscenario(false)}
+            disabled={escenarios.length >= MAX_ESCENARIOS}
+            title={escenarios.length >= MAX_ESCENARIOS ? `Hasta ${MAX_ESCENARIOS} planes` : "Nuevo plan vacío"}
+          >
             <Plus className="size-3.5" /> Nuevo
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => agregarEscenario(true)} title="Copiar este escenario">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => agregarEscenario(true)}
+            disabled={escenarios.length >= MAX_ESCENARIOS}
+            title={escenarios.length >= MAX_ESCENARIOS ? `Hasta ${MAX_ESCENARIOS} planes` : "Copiar este plan"}
+          >
             <Copy className="size-3.5" /> Duplicar
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={borrarEscenario}
-            title="Borrar este escenario"
+            title="Borrar este plan"
             disabled={escenarios.length === 1 && Object.keys(activo.seleccion).length === 0}
           >
             <Trash2 className="size-3.5" /> {escenarios.length === 1 ? "Vaciar" : "Borrar"}
@@ -438,6 +504,46 @@ export function Oferta() {
         )}
       </div>
       <CargarOfertaDialog plan={cargando ? (plan ?? null) : null} onClose={() => setCargando(false)} />
+
+      <Dialog open={inscribiendo} onOpenChange={setInscribiendo}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>¿Te inscribiste a este plan?</DialogTitle>
+            <DialogDescription>
+              Estas materias pasan a en curso, con la comisión, el docente, los días y el turno de la
+              oferta. Después podés agregar el aula o el link desde el Dashboard.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-1.5 text-sm">
+            {elegidas.map((e) => (
+              <li key={e.codigo} className="flex items-baseline justify-between gap-3">
+                <span className="font-medium">{e.nombre}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  Com. {e.comision.comision}
+                  {e.comision.franjas.length > 0 && ` · ${e.comision.franjas.map(franjaTexto).join(" · ")}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {(() => {
+            const otras = (carrera?.materias ?? []).filter(
+              (m) => m.estado === "en_curso" && !activo.seleccion[m.codigo],
+            ).length;
+            return otras > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                {otras === 1 ? "La otra materia" : `Las otras ${otras} materias`} que tenés en curso no
+                cambian.
+              </p>
+            ) : null;
+          })()}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setInscribiendo(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={inscribirme}>Pasar a en curso</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(340px,420px)_1fr]">
         {/* Materias ofertadas */}
@@ -556,8 +662,27 @@ export function Oferta() {
                 </span>
               )}
             </div>
+            {elegidas.length > 0 && (
+              <Button size="sm" className="w-full sm:w-auto" onClick={() => setInscribiendo(true)}>
+                <CalendarCheck className="size-3.5" /> Me inscribí a este plan
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
+            {inscripto !== null && (
+              <p className="mb-3 rounded-md bg-aprobado/10 px-3 py-2 text-sm">
+                Listo: {inscripto} {inscripto === 1 ? "materia pasó" : "materias pasaron"} a en curso.{" "}
+                {onNavigate && (
+                  <button
+                    type="button"
+                    className="font-medium underline underline-offset-2"
+                    onClick={() => onNavigate("dashboard")}
+                  >
+                    Ver tu semana
+                  </button>
+                )}
+              </p>
+            )}
             {elegidas.some((e) => e.comision.franjas.length === 0) && (
               <p className="pb-3 text-sm text-muted-foreground">
                 Horario a coordinar:{" "}
