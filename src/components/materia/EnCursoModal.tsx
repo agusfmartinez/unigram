@@ -147,7 +147,18 @@ type PropsModal = {
  * (comisión, días, parciales). Regularizada: los llamados a final.
  */
 export function EnCursoModal(props: PropsModal) {
-  return props.materia?.estado === "regularizada" ? <FinalesModal {...props} /> : <CursadaModal {...props} />;
+  // Estado actual (no el de cuando se abrió): "+ Final" la regulariza y el
+  // modal pasa solo a los llamados a final.
+  const estado = useAppStore(
+    (s) =>
+      s.carreras.find((c) => c.id === props.carreraId)?.materias.find((m) => m.id === props.materia?.id)
+        ?.estado,
+  );
+  return (estado ?? props.materia?.estado) === "regularizada" ? (
+    <FinalesModal {...props} />
+  ) : (
+    <CursadaModal {...props} />
+  );
 }
 
 function FinalesModal({ materia, carreraId, cursada, onClose, onTerminar }: PropsModal) {
@@ -247,6 +258,7 @@ function CursadaModal({
   onTerminar,
 }: PropsModal) {
   const updateCursada = useAppStore((s) => s.updateCursada);
+  const updateMateria = useAppStore((s) => s.updateMateria);
   const turnos = useTurnos(carreraId);
   const [comision, setComision] = useState("");
   const [dias, setDias] = useState<string[]>([]);
@@ -324,6 +336,29 @@ function CursadaModal({
     if (nums.length === 0) return null;
     return redondearPromedio(nums.reduce((a, b) => a + b, 0) / nums.length);
   })();
+
+  // Sin promoción (promedio menor a 7 con los dos parciales): va a final.
+  const notasCursada = [recuperatorio1.trim() || parcial1, recuperatorio2.trim() || parcial2]
+    .map((x) => parseFloat(x.replace(",", ".")))
+    .filter((n) => !Number.isNaN(n));
+  const promedioCursada =
+    notasCursada.length === 2 ? redondearPromedio((notasCursada[0] + notasCursada[1]) / 2) : null;
+  const vaAFinal = promedioCursada !== null && promedioCursada < 7;
+
+  /**
+   * "+ Final": la cursada terminó sin promoción. Guarda la cursada, pasa la
+   * materia a regularizada y el modal cambia a los llamados a final.
+   */
+  const irAFinal = () => {
+    if (!materia || !notasOk) return;
+    guardar();
+    // Un final cargado antes en la cursada pasa a ser el primer llamado.
+    if (!cursada?.finales?.length && (final.trim() || fechaExamen.trim()))
+      updateCursada(carreraId, materia.id, {
+        finales: [{ nota: final.trim() || undefined, fecha: fechaExamen.trim() || undefined }],
+      });
+    updateMateria(carreraId, materia.id, { estado: "regularizada" });
+  };
 
   const toggleDia = (d: string) =>
     setDias((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
@@ -526,8 +561,14 @@ function CursadaModal({
               <div className="flex flex-wrap gap-1.5">
                 {!showRec1 && <AddChip label="+ Recuperatorio 1" onClick={() => setShowRec1(true)} />}
                 {!showRec2 && <AddChip label="+ Recuperatorio 2" onClick={() => setShowRec2(true)} />}
-                {!showFinal && <AddChip label="+ Final" onClick={() => setShowFinal(true)} />}
+                {!showFinal && <AddChip label="+ Final" onClick={irAFinal} />}
               </div>
+            )}
+            {!showFinal && vaAFinal && (
+              <p className="text-xs text-muted-foreground">
+                Con {promedioCursada} de promedio no promocionás: con "+ Final" queda regularizada y anotás los
+                llamados a final.
+              </p>
             )}
           </Acordeon>
         </div>
